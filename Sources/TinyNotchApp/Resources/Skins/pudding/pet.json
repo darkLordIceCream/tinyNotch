@@ -1,0 +1,105 @@
+{
+  "animations" : {
+    "blink" : {
+      "fps" : 1,
+      "frames" : [
+        2
+      ],
+      "loop" : false
+    },
+    "glance_down" : {
+      "fps" : 1,
+      "frames" : [
+        6
+      ],
+      "loop" : true
+    },
+    "glance_down_left" : {
+      "fps" : 1,
+      "frames" : [
+        5
+      ],
+      "loop" : true
+    },
+    "glance_down_right" : {
+      "fps" : 1,
+      "frames" : [
+        7
+      ],
+      "loop" : true
+    },
+    "glance_left" : {
+      "fps" : 1,
+      "frames" : [
+        3
+      ],
+      "loop" : true
+    },
+    "glance_right" : {
+      "fps" : 1,
+      "frames" : [
+        4
+      ],
+      "loop" : true
+    },
+    "idle" : {
+      "fps" : 1.8,
+      "frames" : [
+        0,
+        1
+      ],
+      "loop" : true
+    },
+    "peek" : {
+      "fps" : 1.8,
+      "frames" : [
+        17,
+        18,
+        17
+      ],
+      "loop" : false
+    },
+    "petted" : {
+      "fps" : 4.5,
+      "frames" : [
+        8,
+        9
+      ],
+      "loop" : true
+    },
+    "sleep" : {
+      "fps" : 1.2,
+      "frames" : [
+        10,
+        11,
+        12
+      ],
+      "loop" : true
+    },
+    "stretch" : {
+      "fps" : 2,
+      "frames" : [
+        15,
+        16,
+        15
+      ],
+      "loop" : false
+    },
+    "yawn" : {
+      "fps" : 1.8,
+      "frames" : [
+        13,
+        14,
+        13
+      ],
+      "loop" : false
+    }
+  },
+  "columns" : 5,
+  "frameHeight" : 128,
+  "frameWidth" : 128,
+  "id" : "pudding",
+  "name" : "Pudding",
+  "pixelScale" : 1,
+  "rendering" : "smooth"
+}

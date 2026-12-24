@@ -121,6 +121,7 @@ struct AppMain {
                 validatedSkins.append([
                     "id": descriptor.manifest.id,
                     "name": descriptor.manifest.name,
+                    "rendering": descriptor.manifest.rendering.rawValue,
                     "sheetWidth": skinCache.sheetWidth,
                     "sheetHeight": skinCache.sheetHeight,
                     "frameCount": skinCache.frameCount
