@@ -73,6 +73,12 @@ python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
 assert data.get("ok") is True, f"self-check ok != true: {data}"
+screens = data.get("screens") or []
+if screens:
+    assert data.get("placement") is not None, f"expected non-null placement when screens exist: {data}"
+skin = data.get("skin") or {}
+assert skin.get("id") == "mochi", f"expected mochi skin: {data}"
+assert skin.get("frameCount") == 13, f"expected 13 frames: {data}"
 print("==> self-check JSON valid")
 ' "$CHECK_OUT"
 
