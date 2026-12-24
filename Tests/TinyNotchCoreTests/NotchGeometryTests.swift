@@ -43,6 +43,7 @@ struct NotchGeometryTests {
         #expect(placement.panelFrame == CGRect(x: 650, y: 950, width: 250, height: 32))
         #expect(placement.petLocalRect == CGRect(x: 202, y: 0, width: 38, height: 32))
         #expect(placement.petScreenCenter == CGPoint(x: 871, y: 966))
+        #expect(placement.hitRect == earRect)
     }
 
     @Test("Attached left keeps physical notch anchored and mirrors ear to left")

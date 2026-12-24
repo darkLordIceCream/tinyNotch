@@ -54,7 +54,6 @@ final class NotchContentView: NSView {
     let trackingView: PetTrackingView
 
     private var placement: NotchPlacement
-    private var currentState: PetAnimationState = .idle
 
     override var isFlipped: Bool { true }
 
@@ -84,13 +83,16 @@ final class NotchContentView: NSView {
     }
 
     func update(state: PetAnimationState, isPaused: Bool) {
-        let stateChanged = state != currentState
-        currentState = state
         spriteView.update(state: state, isPaused: isPaused)
+    }
 
-        if stateChanged {
-            applyPettingScale(active: state == .petted)
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // Let clicks outside the pet ear/capsule (e.g., transparent shoulder corners over the menu bar) pass through.
+        let localPoint = convert(point, from: superview)
+        guard placement.petLocalRect.contains(localPoint) else {
+            return nil
         }
+        return super.hitTest(point)
     }
 
     override func layout() {
@@ -133,28 +135,6 @@ final class NotchContentView: NSView {
         trackingView.frame = rect
         let spriteDim = min(26, max(16, min(rect.width - 6, rect.height - 4)))
         spriteView.setSpriteSize(spriteDim)
-    }
-
-    private func applyPettingScale(active: Bool) {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              let layer = spriteView.layer else {
-            spriteView.layer?.transform = CATransform3DIdentity
-            return
-        }
-
-        let targetScale: CGFloat = active ? 1.06 : 1.0
-        let cx = layer.bounds.midX
-        let cy = layer.bounds.midY
-        var transform = CATransform3DIdentity
-        transform = CATransform3DTranslate(transform, cx, cy, 0)
-        transform = CATransform3DScale(transform, targetScale, targetScale, 1)
-        transform = CATransform3DTranslate(transform, -cx, -cy, 0)
-
-        CATransaction.begin()
-        CATransaction.setAnimationDuration(0.16)
-        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
-        layer.transform = transform
-        CATransaction.commit()
     }
 
     /// Top-left origin (flipped NSView): y = 0 hugs the physical top display bezel.

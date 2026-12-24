@@ -90,11 +90,16 @@ public struct NotchPlacement: Sendable, Equatable {
 
     /// Center of the cat ear/capsule in AppKit global screen coordinates (y upward).
     public var petScreenCenter: CGPoint {
+        CGPoint(x: hitRect.midX, y: hitRect.midY)
+    }
+
+    /// Global AppKit hit-testing rect of the cat ear/capsule (y upward).
+    public var hitRect: CGRect {
         switch mode {
         case let .attached(_, earRect, _, _):
-            return CGPoint(x: earRect.midX, y: earRect.midY)
+            return earRect
         case let .floating(capsuleRect):
-            return CGPoint(x: capsuleRect.midX, y: capsuleRect.midY)
+            return capsuleRect
         }
     }
 

@@ -22,6 +22,7 @@ final class NotchPanel: NSPanel {
         isMovable = false
         hidesOnDeactivate = false
         ignoresMouseEvents = false
+        acceptsMouseMovedEvents = true
         hasShadow = false
         isReleasedWhenClosed = false
         animationBehavior = .none

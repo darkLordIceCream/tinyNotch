@@ -42,8 +42,10 @@ else
 
   if [[ "$CONFIG" == "release" ]]; then
     OPT_FLAGS=(-O)
+    TEST_FLAGS=()
   else
     OPT_FLAGS=(-Onone -g)
+    TEST_FLAGS=(-enable-testing)
   fi
 
   CORE_SOURCES=()
@@ -53,7 +55,7 @@ else
 
   echo "==> Compiling TinyNotchCore"
   swiftc -swift-version 6 -target arm64-apple-macosx14.0 -sdk "$SDK" \
-    "${OPT_FLAGS[@]}" -enable-testing -parse-as-library -whole-module-optimization \
+    "${OPT_FLAGS[@]}" "${TEST_FLAGS[@]}" -parse-as-library -whole-module-optimization \
     -module-name TinyNotchCore \
     -emit-module -emit-module-path "$BUILD_DIR/TinyNotchCore.swiftmodule" \
     -emit-object -o "$BUILD_DIR/TinyNotchCore.o" \

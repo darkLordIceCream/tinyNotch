@@ -149,7 +149,7 @@ def draw_heart(frame, x: int, y: int):
     px(frame, x + 2, y + 3, HEART)
 
 
-def draw_z(frame, x: int, y: int, large: bool = False):
+def draw_z(frame, x: int, y: int):
     rect(frame, x, y, 4, 1, ZZZ)
     px(frame, x + 2, y + 1, ZZZ)
     px(frame, x + 1, y + 2, ZZZ)
@@ -225,21 +225,21 @@ def build_frames():
     f = new_frame()
     draw_cat_base(f, y_off=2, squish=True)
     draw_closed_eyes(f, y_off=1)
-    draw_z(f, 8, 2, large=True)
+    draw_z(f, 8, 2)
     frames.append(f)
 
     # 11: sleep_1
     f = new_frame()
     draw_cat_base(f, y_off=3, squish=True)
     draw_closed_eyes(f, y_off=2)
-    draw_z(f, 9, 1, large=True)
+    draw_z(f, 9, 1)
     frames.append(f)
 
     # 12: sleep_2
     f = new_frame()
     draw_cat_base(f, y_off=2, squish=True)
     draw_closed_eyes(f, y_off=1)
-    draw_z(f, 10, 0, large=True)
+    draw_z(f, 10, 0)
     frames.append(f)
 
     return frames

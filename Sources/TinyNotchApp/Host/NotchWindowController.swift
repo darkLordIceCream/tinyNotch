@@ -30,18 +30,55 @@ final class NotchWindowController {
     }
 
     deinit {
-        tickTimer?.invalidate()
-        if let screenObserver {
-            NotificationCenter.default.removeObserver(screenObserver)
+        final class CleanupBox: @unchecked Sendable {
+            let timer: Timer?
+            let screenObserver: NSObjectProtocol?
+            let workspaceObservers: [NSObjectProtocol]
+            let globalMonitor: Any?
+            let localMonitor: Any?
+
+            init(
+                timer: Timer?,
+                screenObserver: NSObjectProtocol?,
+                workspaceObservers: [NSObjectProtocol],
+                globalMonitor: Any?,
+                localMonitor: Any?
+            ) {
+                self.timer = timer
+                self.screenObserver = screenObserver
+                self.workspaceObservers = workspaceObservers
+                self.globalMonitor = globalMonitor
+                self.localMonitor = localMonitor
+            }
+
+            func perform() {
+                timer?.invalidate()
+                if let screenObserver {
+                    NotificationCenter.default.removeObserver(screenObserver)
+                }
+                for observer in workspaceObservers {
+                    NSWorkspace.shared.notificationCenter.removeObserver(observer)
+                }
+                if let globalMonitor {
+                    NSEvent.removeMonitor(globalMonitor)
+                }
+                if let localMonitor {
+                    NSEvent.removeMonitor(localMonitor)
+                }
+            }
         }
-        for observer in workspaceObservers {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-        }
-        if let globalMouseMonitor {
-            NSEvent.removeMonitor(globalMouseMonitor)
-        }
-        if let localMouseMonitor {
-            NSEvent.removeMonitor(localMouseMonitor)
+
+        let box = CleanupBox(
+            timer: tickTimer,
+            screenObserver: screenObserver,
+            workspaceObservers: workspaceObservers,
+            globalMonitor: globalMouseMonitor,
+            localMonitor: localMouseMonitor
+        )
+        if Thread.isMainThread {
+            box.perform()
+        } else {
+            DispatchQueue.main.async { box.perform() }
         }
     }
 
@@ -64,6 +101,7 @@ final class NotchWindowController {
     }
 
     func start() {
+        stop()
         applyPlacement()
         installObservers()
         installMouseMonitors()
@@ -99,12 +137,15 @@ final class NotchWindowController {
         panel?.orderOut(nil)
         panel = nil
         contentView = nil
+        currentPlacement = nil
     }
 
     private func applyPlacement() {
         let screens = Self.currentScreenDescriptors()
         guard let placement = NotchGeometry.resolve(screens: screens, preferredSide: preferredSide) else {
+            currentPlacement = nil
             panel?.orderOut(nil)
+            contentView?.update(state: stateMachine.state, isPaused: true)
             return
         }
 
@@ -146,17 +187,25 @@ final class NotchWindowController {
             self.panel = newPanel
             self.contentView = newContent
         }
+
+        // Synthesize exit if display relocation moved the cat out from under a hovering cursor.
+        if stateMachine.isHoveringPet && !placement.hitRect.contains(NSEvent.mouseLocation) {
+            stateMachine.mouseExitedPet(now: ProcessInfo.processInfo.systemUptime)
+            syncView()
+        }
     }
 
     private func scheduleRelocate() {
         relocateWorkItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            Task { @MainActor [weak self] in
+        var workItem: DispatchWorkItem!
+        workItem = DispatchWorkItem { [weak self] in
+            guard !workItem.isCancelled else { return }
+            MainActor.assumeIsolated {
                 self?.applyPlacement()
             }
         }
-        relocateWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
+        relocateWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: workItem)
     }
 
     private func installObservers() {
@@ -165,7 +214,7 @@ final class NotchWindowController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor [weak self] in
+            MainActor.assumeIsolated {
                 self?.scheduleRelocate()
             }
         }
@@ -176,7 +225,7 @@ final class NotchWindowController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor [weak self] in
+            MainActor.assumeIsolated {
                 self?.handleSystemWillSleep()
             }
         }
@@ -185,7 +234,7 @@ final class NotchWindowController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor [weak self] in
+            MainActor.assumeIsolated {
                 self?.handleSystemDidWake()
             }
         }
@@ -194,8 +243,9 @@ final class NotchWindowController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor [weak self] in
+            MainActor.assumeIsolated {
                 self?.handleSystemDidWake()
+                self?.scheduleRelocate()
             }
         }
         workspaceObservers = [willSleep, didWake, screensDidWake]
@@ -203,12 +253,12 @@ final class NotchWindowController {
 
     private func installMouseMonitors() {
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { [weak self] _ in
-            Task { @MainActor [weak self] in
+            MainActor.assumeIsolated {
                 self?.handleGlobalMouseMoved()
             }
         }
         localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved]) { [weak self] event in
-            Task { @MainActor [weak self] in
+            MainActor.assumeIsolated {
                 self?.handleGlobalMouseMoved()
             }
             return event
@@ -218,7 +268,7 @@ final class NotchWindowController {
     private func startTickTimer() {
         tickTimer?.invalidate()
         let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
+            MainActor.assumeIsolated {
                 self?.handleTick()
             }
         }
@@ -228,18 +278,21 @@ final class NotchWindowController {
     }
 
     private func handleMouseEnteredPet() {
+        guard !isSystemSleeping else { return }
         let now = ProcessInfo.processInfo.systemUptime
         stateMachine.mouseEnteredPet(now: now)
         syncView()
     }
 
     private func handleMouseMovedOverPet() {
+        guard !isSystemSleeping else { return }
         let now = ProcessInfo.processInfo.systemUptime
         stateMachine.mouseMovedOverPet(now: now)
         syncView()
     }
 
     private func handleMouseExitedPet() {
+        guard !isSystemSleeping else { return }
         let now = ProcessInfo.processInfo.systemUptime
         stateMachine.mouseExitedPet(now: now)
         syncView()
@@ -252,6 +305,11 @@ final class NotchWindowController {
         lastMouseSampleAt = now
 
         let mouse = NSEvent.mouseLocation
+        // Recover cleanly if macOS dropped mouseExited during Space/fullscreen switches.
+        if stateMachine.isHoveringPet && !placement.hitRect.contains(mouse) {
+            stateMachine.mouseExitedPet(now: now)
+        }
+
         let center = placement.petScreenCenter
         // AppKit origin is bottom-left (y upward). Convert to visual screen space (dy > 0 = below cat).
         let dx = Double(mouse.x - center.x)
@@ -264,6 +322,11 @@ final class NotchWindowController {
     private func handleTick() {
         guard !isSystemSleeping else { return }
         let now = ProcessInfo.processInfo.systemUptime
+        if let placement = currentPlacement,
+           stateMachine.isHoveringPet,
+           !placement.hitRect.contains(NSEvent.mouseLocation) {
+            stateMachine.mouseExitedPet(now: now)
+        }
         stateMachine.tick(now: now)
         syncView()
     }
@@ -277,6 +340,10 @@ final class NotchWindowController {
     }
 
     private func handleSystemDidWake() {
+        guard isSystemSleeping else {
+            scheduleRelocate()
+            return
+        }
         isSystemSleeping = false
         stateMachine.systemDidWake(now: ProcessInfo.processInfo.systemUptime)
         syncView()

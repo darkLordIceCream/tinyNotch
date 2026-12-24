@@ -41,6 +41,11 @@ public struct PetStateMachine: Sendable, Equatable {
     /// Updates subtle eye-tracking when cursor moves in screen-visual space relative to the cat center.
     /// `dx > 0` means right of cat; `dy > 0` means below cat.
     public mutating func mouseMovedNearby(dx: Double, dy: Double, now: TimeInterval) {
+        // Ignore cursor motion well above the notch (e.g., an external display stacked above the MacBook).
+        guard dy >= -24 else {
+            return
+        }
+
         let distance = hypot(dx, dy)
         guard distance <= config.gazeRadius else {
             return

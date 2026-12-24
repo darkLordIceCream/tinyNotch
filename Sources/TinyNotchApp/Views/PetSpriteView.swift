@@ -10,6 +10,7 @@ final class PetSpriteView: NSView {
     private var currentState: PetAnimationState = .idle
     private var frameCursor: Int = 0
     private var isPaused: Bool = false
+    private var isPettingScaled: Bool = false
     private nonisolated(unsafe) var frameTimer: Timer?
     private var spriteSize: CGFloat
 
@@ -24,11 +25,13 @@ final class PetSpriteView: NSView {
         spriteLayer.contentsGravity = .resizeAspect
         spriteLayer.magnificationFilter = .nearest
         spriteLayer.minificationFilter = .nearest
-        spriteLayer.contentsScale = 1.0
+        spriteLayer.contentsScale = 2.0
+        spriteLayer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
         spriteLayer.actions = [
             "contents": NSNull(),
             "position": NSNull(),
-            "bounds": NSNull()
+            "bounds": NSNull(),
+            "transform": NSNull()
         ]
         layer?.addSublayer(spriteLayer)
 
@@ -42,7 +45,23 @@ final class PetSpriteView: NSView {
     }
 
     deinit {
-        frameTimer?.invalidate()
+        if let timer = frameTimer {
+            if Thread.isMainThread {
+                timer.invalidate()
+            } else {
+                final class TimerBox: @unchecked Sendable {
+                    let timer: Timer
+                    init(_ timer: Timer) { self.timer = timer }
+                }
+                let box = TimerBox(timer)
+                DispatchQueue.main.async { box.timer.invalidate() }
+            }
+        }
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        spriteLayer.contentsScale = window?.backingScaleFactor ?? 2.0
     }
 
     func stop() {
@@ -53,15 +72,11 @@ final class PetSpriteView: NSView {
     override func layout() {
         super.layout()
         let clampedSize = min(spriteSize, bounds.width, bounds.height)
-        let originX = (bounds.width - clampedSize) / 2
+        let originX = ((bounds.width - clampedSize) / 2).rounded()
         // Rest paws subtly flush toward the bottom edge of the black ear/capsule.
-        let originY = max(0, (bounds.height - clampedSize) / 2 - 1)
-        spriteLayer.frame = CGRect(
-            x: originX.rounded(),
-            y: originY.rounded(),
-            width: clampedSize,
-            height: clampedSize
-        )
+        let originY = max(0, ((bounds.height - clampedSize) / 2 - 1).rounded())
+        spriteLayer.bounds = CGRect(x: 0, y: 0, width: clampedSize, height: clampedSize)
+        spriteLayer.position = CGPoint(x: originX + clampedSize / 2, y: originY + clampedSize / 2)
     }
 
     func update(state: PetAnimationState, isPaused: Bool = false) {
@@ -72,10 +87,33 @@ final class PetSpriteView: NSView {
         if stateChanged {
             currentState = state
             frameCursor = 0
+            applyPettingScale(active: state == .petted)
         }
         self.isPaused = isPaused
         renderCurrentFrame()
         scheduleTimerIfNeeded()
+    }
+
+    private func applyPettingScale(active: Bool) {
+        guard active != isPettingScaled else { return }
+        isPettingScaled = active
+
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            spriteLayer.transform = CATransform3DIdentity
+            return
+        }
+
+        let targetScale: CGFloat = active ? 1.06 : 1.0
+        let fromTransform = spriteLayer.presentation()?.transform ?? spriteLayer.transform
+        let toTransform = CATransform3DMakeScale(targetScale, targetScale, 1.0)
+        spriteLayer.transform = toTransform
+
+        let anim = CABasicAnimation(keyPath: "transform")
+        anim.fromValue = fromTransform
+        anim.toValue = toTransform
+        anim.duration = 0.16
+        anim.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        spriteLayer.add(anim, forKey: "pettingScale")
     }
 
     func setSpriteSize(_ size: CGFloat) {
@@ -107,7 +145,7 @@ final class PetSpriteView: NSView {
 
         let interval = max(0.05, 1.0 / clip.fps)
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
+            MainActor.assumeIsolated {
                 self?.advanceFrame()
             }
         }

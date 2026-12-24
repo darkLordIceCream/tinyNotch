@@ -54,6 +54,15 @@ struct PetStateMachineTests {
         #expect(sm.state == .idle)
     }
 
+    @Test("Cursor moving on monitor stacked above notch is ignored")
+    func upperDisplayMouseIgnored() {
+        var sm = PetStateMachine(config: config, now: 0)
+        sm.mouseMovedNearby(dx: -40, dy: -80, now: 1.0)
+        #expect(sm.state == .idle)
+        sm.tick(now: 10.1)
+        #expect(sm.state == .sleeping)
+    }
+
     @Test("Petting stays active while hovering and expires calmly after leaving")
     func pettingLifecycle() {
         var sm = PetStateMachine(config: config, now: 0)
