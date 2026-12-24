@@ -10,6 +10,7 @@ final class NotchWindowController {
     private var stateMachine: PetStateMachine
     private var panel: NotchPanel?
     private var contentView: NotchContentView?
+    private var overlaySpace: NotchOverlaySpace?
     private var currentPlacement: NotchPlacement?
     private var isSystemSleeping: Bool = false
 
@@ -102,6 +103,7 @@ final class NotchWindowController {
 
     func start() {
         stop()
+        overlaySpace = NotchOverlaySpace()
         applyPlacement()
         installObservers()
         installMouseMonitors()
@@ -133,6 +135,9 @@ final class NotchWindowController {
             self.localMouseMonitor = nil
         }
 
+        overlaySpace?.invalidate()
+        overlaySpace = nil
+
         contentView?.spriteView.stop()
         panel?.orderOut(nil)
         panel = nil
@@ -160,13 +165,16 @@ final class NotchWindowController {
 
         if let panel, let contentView {
             panel.hasShadow = isFloating
+            panel.configureLevel(usingOverlaySpace: overlaySpace != nil)
             panel.setFrame(placement.panelFrame, display: true)
             contentView.update(placement: placement)
             contentView.update(state: stateMachine.state, isPaused: isSystemSleeping)
             panel.orderFrontRegardless()
+            overlaySpace?.pinWindow(panel)
         } else {
             let newPanel = NotchPanel(contentRect: placement.panelFrame)
             newPanel.hasShadow = isFloating
+            newPanel.configureLevel(usingOverlaySpace: overlaySpace != nil)
 
             let newContent = NotchContentView(placement: placement, cache: cache)
             newContent.trackingView.onMouseEntered = { [weak self] in
@@ -183,6 +191,7 @@ final class NotchWindowController {
             newPanel.contentView = newContent
             newPanel.setFrame(placement.panelFrame, display: true)
             newPanel.orderFrontRegardless()
+            overlaySpace?.pinWindow(newPanel)
 
             self.panel = newPanel
             self.contentView = newContent
@@ -254,7 +263,9 @@ final class NotchWindowController {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.panel?.orderFrontRegardless()
+                guard let self, let panel = self.panel else { return }
+                panel.orderFrontRegardless()
+                self.overlaySpace?.pinWindow(panel)
             }
         }
         workspaceObservers = [willSleep, didWake, screensDidWake, activeSpaceDidChange]

@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 
 @MainActor
 final class NotchPanel: NSPanel {
@@ -12,7 +13,7 @@ final class NotchPanel: NSPanel {
 
         // Set isFloatingPanel before level, as AppKit resets level to .floating when enabling it.
         isFloatingPanel = true
-        level = .screenSaver
+        configureLevel(usingOverlaySpace: false)
         collectionBehavior = [
             .canJoinAllSpaces,
             .fullScreenAuxiliary,
@@ -29,6 +30,14 @@ final class NotchPanel: NSPanel {
         hasShadow = false
         isReleasedWhenClosed = false
         animationBehavior = .none
+    }
+
+    func configureLevel(usingOverlaySpace: Bool) {
+        if usingOverlaySpace {
+            level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
+        } else {
+            level = .screenSaver
+        }
     }
 
     override var canBecomeKey: Bool { false }

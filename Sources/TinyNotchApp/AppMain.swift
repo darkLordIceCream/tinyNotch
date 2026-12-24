@@ -127,6 +127,7 @@ struct AppMain {
                 "ok": true,
                 "version": TinyNotchVersion.current,
                 "side": side.rawValue,
+                "overlaySpaceAvailable": NotchOverlaySpace.probeSymbolsAvailable(),
                 "screens": screensJSON,
                 "placement": placementJSON,
                 "skin": [
