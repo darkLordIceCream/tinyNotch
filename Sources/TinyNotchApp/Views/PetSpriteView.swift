@@ -23,8 +23,6 @@ final class PetSpriteView: NSView {
         layer?.masksToBounds = false
 
         spriteLayer.contentsGravity = .resizeAspect
-        spriteLayer.magnificationFilter = .nearest
-        spriteLayer.minificationFilter = .nearest
         spriteLayer.contentsScale = 2.0
         spriteLayer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
         spriteLayer.actions = [
@@ -35,6 +33,7 @@ final class PetSpriteView: NSView {
         ]
         layer?.addSublayer(spriteLayer)
 
+        applyRenderingFilter()
         renderCurrentFrame()
         scheduleTimerIfNeeded()
     }
@@ -125,8 +124,21 @@ final class PetSpriteView: NSView {
     func replaceCache(_ newCache: SpriteSheetCache) {
         cache = newCache
         frameCursor = 0
+        applyRenderingFilter()
         renderCurrentFrame()
         scheduleTimerIfNeeded()
+    }
+
+    private func applyRenderingFilter() {
+        let filter: CALayerContentsFilter
+        switch cache.descriptor.manifest.rendering {
+        case .pixel:
+            filter = .nearest
+        case .smooth:
+            filter = .trilinear
+        }
+        spriteLayer.magnificationFilter = filter
+        spriteLayer.minificationFilter = filter
     }
 
     private func renderCurrentFrame() {

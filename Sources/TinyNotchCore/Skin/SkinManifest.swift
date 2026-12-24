@@ -1,5 +1,10 @@
 import Foundation
 
+public enum SkinRenderingMode: String, Sendable, Equatable, Codable {
+    case pixel
+    case smooth
+}
+
 public struct SkinClip: Sendable, Equatable, Codable {
     public let frames: [Int]
     public let fps: Double
@@ -19,7 +24,12 @@ public struct SkinManifest: Sendable, Equatable, Codable {
     public let frameHeight: Int
     public let columns: Int
     public let pixelScale: Double
+    public let rendering: SkinRenderingMode
     public let animations: [String: SkinClip]
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, frameWidth, frameHeight, columns, pixelScale, rendering, animations
+    }
 
     public init(
         id: String,
@@ -28,6 +38,7 @@ public struct SkinManifest: Sendable, Equatable, Codable {
         frameHeight: Int,
         columns: Int,
         pixelScale: Double = 1.0,
+        rendering: SkinRenderingMode = .pixel,
         animations: [String: SkinClip]
     ) {
         self.id = id
@@ -36,7 +47,20 @@ public struct SkinManifest: Sendable, Equatable, Codable {
         self.frameHeight = frameHeight
         self.columns = columns
         self.pixelScale = pixelScale
+        self.rendering = rendering
         self.animations = animations
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(String.self, forKey: .id)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.frameWidth = try container.decode(Int.self, forKey: .frameWidth)
+        self.frameHeight = try container.decode(Int.self, forKey: .frameHeight)
+        self.columns = try container.decode(Int.self, forKey: .columns)
+        self.pixelScale = try container.decodeIfPresent(Double.self, forKey: .pixelScale) ?? 1.0
+        self.rendering = try container.decodeIfPresent(SkinRenderingMode.self, forKey: .rendering) ?? .pixel
+        self.animations = try container.decode([String: SkinClip].self, forKey: .animations)
     }
 
     public static let requiredClipKeys: [String] = ["idle", "petted", "sleep"]

@@ -26,6 +26,7 @@ struct SkinLoaderTests {
         #expect(manifest.id == "mochi")
         #expect(manifest.frameWidth == 20)
         #expect(manifest.columns == 5)
+        #expect(manifest.rendering == .pixel)
         #expect(manifest.clip(for: .glancing(.left)) == manifest.animations["idle"])
         #expect(manifest.clip(for: .yawn) == manifest.animations["idle"])
         #expect(manifest.clip(for: .stretch) == manifest.animations["idle"])
@@ -99,5 +100,27 @@ struct SkinLoaderTests {
         )
         #expect(discovered["mochi"]?.manifest.name == "Mochi Custom")
         #expect(discovered["mochi"]?.isUserOverride == true)
+    }
+
+    @Test("Explicit smooth rendering mode decodes accurately")
+    func smoothRenderingModeDecodes() throws {
+        let smoothJSON = """
+        {
+          "id": "neko",
+          "name": "Neko",
+          "frameWidth": 128,
+          "frameHeight": 128,
+          "columns": 5,
+          "pixelScale": 1.0,
+          "rendering": "smooth",
+          "animations": {
+            "idle": { "frames": [0], "fps": 2.0, "loop": true },
+            "petted": { "frames": [0], "fps": 4.0, "loop": true },
+            "sleep": { "frames": [0], "fps": 1.5, "loop": true }
+          }
+        }
+        """
+        let manifest = try SkinLoader.decodeAndValidate(data: Data(smoothJSON.utf8))
+        #expect(manifest.rendering == .smooth)
     }
 }
