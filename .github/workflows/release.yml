@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 0.1.1)"
+        required: true
+        default: "0.1.1"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            RAW="${{ inputs.version }}"
+          else
+            RAW="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${RAW#v}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build, verify, and package release artifacts
+        run: ./scripts/package-release.sh "${{ steps.meta.outputs.version }}"
+
+      - name: Publish or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "build/release/TinyNotch-v${VERSION}-macos-arm64.dmg" \
+              "build/release/TinyNotch-v${VERSION}-macos-arm64.zip" \
+              "build/release/SHA256SUMS.txt" \
+              --clobber
+          else
+            gh release create "$TAG" \
+              "build/release/TinyNotch-v${VERSION}-macos-arm64.dmg" \
+              "build/release/TinyNotch-v${VERSION}-macos-arm64.zip" \
+              "build/release/SHA256SUMS.txt" \
+              --title "tinyNotch ${TAG}" \
+              --generate-notes
+          fi
