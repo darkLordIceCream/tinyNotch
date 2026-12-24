@@ -72,6 +72,33 @@
       ],
       "fps": 1.2,
       "loop": true
+    },
+    "yawn": {
+      "frames": [
+        13,
+        14,
+        13
+      ],
+      "fps": 1.8,
+      "loop": false
+    },
+    "stretch": {
+      "frames": [
+        15,
+        16,
+        15
+      ],
+      "fps": 2.0,
+      "loop": false
+    },
+    "peek": {
+      "frames": [
+        17,
+        18,
+        17
+      ],
+      "fps": 1.8,
+      "loop": false
     }
   }
 }

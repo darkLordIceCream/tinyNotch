@@ -99,6 +99,20 @@ struct AppMain {
             let cache = try SpriteSheetCache(descriptor: mochi)
             try cache.preloadAllFrames()
 
+            var validatedSkins: [[String: Any]] = []
+            for key in skins.keys.sorted() {
+                guard let descriptor = skins[key] else { continue }
+                let skinCache = try SpriteSheetCache(descriptor: descriptor)
+                try skinCache.preloadAllFrames()
+                validatedSkins.append([
+                    "id": descriptor.manifest.id,
+                    "name": descriptor.manifest.name,
+                    "sheetWidth": skinCache.sheetWidth,
+                    "sheetHeight": skinCache.sheetHeight,
+                    "frameCount": skinCache.frameCount
+                ])
+            }
+
             let screensJSON: [[String: Any]] = screens.map { s in
                 [
                     "id": s.id,
@@ -130,6 +144,7 @@ struct AppMain {
                 "overlaySpaceAvailable": NotchOverlaySpace.probeSymbolsAvailable(),
                 "screens": screensJSON,
                 "placement": placementJSON,
+                "availableSkins": validatedSkins,
                 "skin": [
                     "id": mochi.manifest.id,
                     "name": mochi.manifest.name,

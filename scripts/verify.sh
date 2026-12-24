@@ -94,7 +94,9 @@ if screens:
     assert data.get("placement") is not None, f"expected non-null placement when screens exist: {data}"
 skin = data.get("skin") or {}
 assert skin.get("id") == "mochi", f"expected mochi skin: {data}"
-assert skin.get("frameCount") == 13, f"expected 13 frames: {data}"
+assert skin.get("frameCount") == 19, f"expected 19 frames: {data}"
+skin_ids = {s.get("id") for s in (data.get("availableSkins") or [])}
+assert {"mochi", "kuro", "shiba"}.issubset(skin_ids), f"expected mochi/kuro/shiba skins, got {skin_ids}"
 print("==> self-check JSON valid")
 ' "$CHECK_OUT"
 
