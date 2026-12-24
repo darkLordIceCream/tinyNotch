@@ -6,7 +6,7 @@ import TinyNotchCore
 @MainActor
 final class PetSpriteView: NSView {
     private let spriteLayer = CALayer()
-    private let cache: SpriteSheetCache
+    private var cache: SpriteSheetCache
     private var currentState: PetAnimationState = .idle
     private var frameCursor: Int = 0
     private var isPaused: Bool = false
@@ -120,6 +120,13 @@ final class PetSpriteView: NSView {
         guard size != spriteSize else { return }
         spriteSize = size
         needsLayout = true
+    }
+
+    func replaceCache(_ newCache: SpriteSheetCache) {
+        cache = newCache
+        frameCursor = 0
+        renderCurrentFrame()
+        scheduleTimerIfNeeded()
     }
 
     private func renderCurrentFrame() {

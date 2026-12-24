@@ -120,6 +120,16 @@ final class NotchOverlaySpace {
         pinnedWindowNumbers.insert(windowNumber)
     }
 
+    func unpinWindow(_ window: NSWindow) {
+        let windowNumber = window.windowNumber
+        guard !isInvalidated, windowNumber > 0, pinnedWindowNumbers.remove(windowNumber) != nil else {
+            return
+        }
+        let spacesArray = [NSNumber(value: spaceID)] as CFArray
+        let windowsArray = [NSNumber(value: windowNumber)] as CFArray
+        _ = symbols.removeWindowsFromSpaces(connection, windowsArray, spacesArray)
+    }
+
     func invalidate() {
         guard !isInvalidated else { return }
         isInvalidated = true

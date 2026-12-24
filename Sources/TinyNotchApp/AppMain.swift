@@ -7,18 +7,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowController: NotchWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let side = NotchSide.parse(ProcessInfo.processInfo.environment["TINYNOTCH_SIDE"])
+        let preferences = PetPreferencesStore()
+        let side = preferences.resolvedSide(environmentOverride: ProcessInfo.processInfo.environment["TINYNOTCH_SIDE"])
         let bundledDir = AppResources.bundledSkinsDirectory()
         let mergedSkins = SkinLoader.discoverSkins(bundledDirectory: bundledDir)
         let bundledSkins = SkinLoader.discoverSkins(bundledDirectory: bundledDir, userDirectory: nil)
 
-        guard let cache = loadBestSkinCache(preferred: mergedSkins["mochi"], fallback: bundledSkins["mochi"]) else {
-            fputs("TinyNotch error: no valid 'mochi' skin could be loaded.\n", stderr)
+        let preferredID = preferences.selectedSkinID
+        let preferredDescriptor = mergedSkins[preferredID] ?? mergedSkins["mochi"]
+        let fallbackDescriptor = bundledSkins["mochi"]
+
+        guard let (resolvedID, cache) = loadBestSkinCache(
+            preferred: preferredDescriptor,
+            fallback: fallbackDescriptor
+        ) else {
+            fputs("TinyNotch error: no valid skin could be loaded.\n", stderr)
             NSApp.terminate(nil)
             return
         }
 
-        let controller = NotchWindowController(cache: cache, preferredSide: side)
+        let controller = NotchWindowController(
+            cache: cache,
+            preferences: preferences,
+            availableSkins: mergedSkins,
+            initialSkinID: resolvedID,
+            preferredSide: side
+        )
         self.windowController = controller
         controller.start()
     }
@@ -31,12 +45,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func loadBestSkinCache(
         preferred: LoadedSkinDescriptor?,
         fallback: LoadedSkinDescriptor?
-    ) -> SpriteSheetCache? {
+    ) -> (String, SpriteSheetCache)? {
         if let preferred {
             do {
                 let cache = try SpriteSheetCache(descriptor: preferred)
                 try cache.preloadAllFrames()
-                return cache
+                return (preferred.manifest.id, cache)
             } catch {
                 fputs("TinyNotch warning: failed to load skin '\(preferred.manifest.id)' (userOverride=\(preferred.isUserOverride)): \(error)\n", stderr)
             }
@@ -50,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let cache = try SpriteSheetCache(descriptor: fallback)
             try cache.preloadAllFrames()
             fputs("TinyNotch warning: fell back to bundled '\(fallback.manifest.id)' skin.\n", stderr)
-            return cache
+            return (fallback.manifest.id, cache)
         } catch {
             fputs("TinyNotch error: failed to load fallback bundled skin '\(fallback.manifest.id)': \(error)\n", stderr)
             return nil

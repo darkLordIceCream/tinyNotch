@@ -10,9 +10,11 @@
 - Explicitly cut from MVP (do NOT add):
   - Mood meter / stats (`心情值`)
   - Menu bar tray icon (`MenuBarExtra`)
-  - Expanded interaction card / feed buttons / settings popover
+  - Always-visible expanded interaction card / feed buttons / settings popover
   - Global `ignoresMouseEvents = true`
   - System `.contextMenu` / `NSMenu` on `nonactivatingPanel`
+- Approved hidden quick menu exception (v0.1.1+):
+  - Invisible-by-default `Option + Click` (`⌥ + 点击小猫`) custom AppKit `NotchQuickMenuPanel` containing only: Side (`左侧`/`右侧`), Skin picker, Launch at Login (`SMAppService`), and Quit.
 
 ## Rejected Approaches (Do Not Re-Propose)
 - Rust / Tauri / pure Rust GUI (high friction with macOS `NSPanel`, notch geometry, and fullscreen Space behavior)

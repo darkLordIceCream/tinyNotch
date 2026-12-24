@@ -66,7 +66,7 @@ else
   swiftc -swift-version 6 -target arm64-apple-macosx14.0 -sdk "$SDK" \
     "${OPT_FLAGS[@]}" -parse-as-library \
     -I "$BUILD_DIR" -L "$BUILD_DIR" -lTinyNotchCore \
-    -framework Foundation -framework AppKit -framework CoreGraphics -framework ImageIO -framework QuartzCore \
+    -framework Foundation -framework AppKit -framework CoreGraphics -framework ImageIO -framework QuartzCore -framework ServiceManagement \
     -o "$BUILD_DIR/TinyNotchApp" \
     "${APP_SOURCES[@]}"
 
@@ -108,9 +108,9 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.1.0</string>
+  <string>0.1.1</string>
   <key>CFBundleVersion</key>
-  <string>1</string>
+  <string>2</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>LSUIElement</key>

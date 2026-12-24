@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-VERSION="${1:-0.1.0}"
+VERSION="${1:-0.1.1}"
 VERSION="${VERSION#v}"
 
 echo "==> Running release verification for v$VERSION"
