@@ -63,16 +63,22 @@ final class PetTrackingView: NSView {
 
 @MainActor
 final class NotchContentView: NSView {
-    let spriteView: PetSpriteView
+    private let spriteView: PetSpriteView
+    private let livePetView: LiveModernPetView
     let trackingView: PetTrackingView
 
+    private(set) var isLiveHighFPS: Bool = false
     private var placement: NotchPlacement
+    private var currentState: PetAnimationState = .idle
+    private var currentGaze: PetGazeVector = .zero
+    private var currentPaused: Bool = false
 
     override var isFlipped: Bool { true }
 
     init(placement: NotchPlacement, cache: SpriteSheetCache) {
         self.placement = placement
         self.spriteView = PetSpriteView(cache: cache, spriteSize: 26)
+        self.livePetView = LiveModernPetView(style: cache.descriptor.manifest.liveStyle ?? .neko, spriteSize: 26)
         self.trackingView = PetTrackingView(frame: placement.petLocalRect)
         super.init(frame: NSRect(origin: .zero, size: placement.panelFrame.size))
 
@@ -80,8 +86,10 @@ final class NotchContentView: NSView {
         layer?.backgroundColor = NSColor.clear.cgColor
 
         addSubview(spriteView)
+        addSubview(livePetView)
         addSubview(trackingView)
         applyPlacementLayout()
+        applySkinMode(for: cache)
     }
 
     @available(*, unavailable)
@@ -95,8 +103,44 @@ final class NotchContentView: NSView {
         needsDisplay = true
     }
 
-    func update(state: PetAnimationState, isPaused: Bool) {
-        spriteView.update(state: state, isPaused: isPaused)
+    func update(state: PetAnimationState, gaze: PetGazeVector, isPaused: Bool) {
+        currentState = state
+        currentGaze = gaze
+        currentPaused = isPaused
+
+        if isLiveHighFPS {
+            spriteView.update(state: state, isPaused: true)
+            livePetView.update(state: state, gaze: gaze, isPaused: isPaused)
+        } else {
+            livePetView.update(state: state, gaze: .zero, isPaused: true)
+            spriteView.update(state: state, isPaused: isPaused)
+        }
+    }
+
+    func replaceCache(_ newCache: SpriteSheetCache) {
+        applySkinMode(for: newCache)
+        update(state: currentState, gaze: currentGaze, isPaused: currentPaused)
+    }
+
+    func stop() {
+        spriteView.stop()
+        livePetView.stop()
+    }
+
+    private func applySkinMode(for cache: SpriteSheetCache) {
+        if let liveStyle = cache.descriptor.manifest.liveStyle {
+            isLiveHighFPS = true
+            spriteView.stop()
+            spriteView.isHidden = true
+            livePetView.isHidden = false
+            livePetView.configure(style: liveStyle, active: true)
+        } else {
+            isLiveHighFPS = false
+            livePetView.stop()
+            livePetView.isHidden = true
+            spriteView.isHidden = false
+            spriteView.replaceCache(cache)
+        }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -148,9 +192,11 @@ final class NotchContentView: NSView {
     private func applyPlacementLayout() {
         let rect = placement.petLocalRect
         spriteView.frame = rect
+        livePetView.frame = rect
         trackingView.frame = rect
         let spriteDim = min(26, max(16, min(rect.width - 6, rect.height - 4)))
         spriteView.setSpriteSize(spriteDim)
+        livePetView.setSpriteSize(spriteDim)
     }
 
     /// Top-left origin (flipped NSView): y = 0 hugs the physical top display bezel.

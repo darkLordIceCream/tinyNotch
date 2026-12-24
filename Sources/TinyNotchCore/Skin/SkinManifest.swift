@@ -5,6 +5,11 @@ public enum SkinRenderingMode: String, Sendable, Equatable, Codable {
     case smooth
 }
 
+public enum LivePetStyle: String, Sendable, Equatable, Codable {
+    case neko
+    case pudding
+}
+
 public struct SkinClip: Sendable, Equatable, Codable {
     public let frames: [Int]
     public let fps: Double
@@ -25,10 +30,11 @@ public struct SkinManifest: Sendable, Equatable, Codable {
     public let columns: Int
     public let pixelScale: Double
     public let rendering: SkinRenderingMode
+    public let liveStyle: LivePetStyle?
     public let animations: [String: SkinClip]
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, frameWidth, frameHeight, columns, pixelScale, rendering, animations
+        case id, name, frameWidth, frameHeight, columns, pixelScale, rendering, liveStyle, animations
     }
 
     public init(
@@ -39,6 +45,7 @@ public struct SkinManifest: Sendable, Equatable, Codable {
         columns: Int,
         pixelScale: Double = 1.0,
         rendering: SkinRenderingMode = .pixel,
+        liveStyle: LivePetStyle? = nil,
         animations: [String: SkinClip]
     ) {
         self.id = id
@@ -48,6 +55,7 @@ public struct SkinManifest: Sendable, Equatable, Codable {
         self.columns = columns
         self.pixelScale = pixelScale
         self.rendering = rendering
+        self.liveStyle = liveStyle
         self.animations = animations
     }
 
@@ -60,6 +68,7 @@ public struct SkinManifest: Sendable, Equatable, Codable {
         self.columns = try container.decode(Int.self, forKey: .columns)
         self.pixelScale = try container.decodeIfPresent(Double.self, forKey: .pixelScale) ?? 1.0
         self.rendering = try container.decodeIfPresent(SkinRenderingMode.self, forKey: .rendering) ?? .pixel
+        self.liveStyle = try container.decodeIfPresent(LivePetStyle.self, forKey: .liveStyle)
         self.animations = try container.decode([String: SkinClip].self, forKey: .animations)
     }
 

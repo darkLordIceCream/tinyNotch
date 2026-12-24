@@ -120,6 +120,7 @@ func writeManifest(to dir: URL, id: String, name: String) throws {
         "columns": cols,
         "pixelScale": 1.0,
         "rendering": "smooth",
+        "liveStyle": id,
         "animations": [
             "idle": ["frames": [0, 1], "fps": 1.8, "loop": true],
             "blink": ["frames": [2], "fps": 1.0, "loop": false],

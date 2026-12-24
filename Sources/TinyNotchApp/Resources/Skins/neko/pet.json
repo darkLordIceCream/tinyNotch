@@ -99,6 +99,7 @@
   "frameHeight" : 128,
   "frameWidth" : 128,
   "id" : "neko",
+  "liveStyle" : "neko",
   "name" : "Neko",
   "pixelScale" : 1,
   "rendering" : "smooth"

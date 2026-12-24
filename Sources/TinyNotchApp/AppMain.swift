@@ -122,6 +122,7 @@ struct AppMain {
                     "id": descriptor.manifest.id,
                     "name": descriptor.manifest.name,
                     "rendering": descriptor.manifest.rendering.rawValue,
+                    "liveStyle": descriptor.manifest.liveStyle?.rawValue ?? NSNull(),
                     "sheetWidth": skinCache.sheetWidth,
                     "sheetHeight": skinCache.sheetHeight,
                     "frameCount": skinCache.frameCount

@@ -26,7 +26,8 @@ final class NotchWindowController {
     private var relocateWorkItem: DispatchWorkItem?
     private var lastMouseSampleAt: TimeInterval = 0
 
-    private static let mouseThrottleInterval: TimeInterval = 1.0 / 15.0
+    private static let pixelMouseThrottleInterval: TimeInterval = 1.0 / 15.0
+    private static let liveMouseThrottleInterval: TimeInterval = 1.0 / 60.0
 
     init(
         cache: SpriteSheetCache,
@@ -153,7 +154,7 @@ final class NotchWindowController {
         overlaySpace?.invalidate()
         overlaySpace = nil
 
-        contentView?.spriteView.stop()
+        contentView?.stop()
         panel?.orderOut(nil)
         panel = nil
         contentView = nil
@@ -166,7 +167,7 @@ final class NotchWindowController {
             nativeMenu.dismiss()
             currentPlacement = nil
             panel?.orderOut(nil)
-            contentView?.update(state: stateMachine.state, isPaused: true)
+            contentView?.update(state: stateMachine.state, gaze: stateMachine.gazeVector, isPaused: true)
             return
         }
 
@@ -184,7 +185,7 @@ final class NotchWindowController {
             panel.configureLevel(usingOverlaySpace: overlaySpace != nil)
             panel.setFrame(placement.panelFrame, display: true)
             contentView.update(placement: placement)
-            contentView.update(state: stateMachine.state, isPaused: isSystemSleeping)
+            contentView.update(state: stateMachine.state, gaze: stateMachine.gazeVector, isPaused: isSystemSleeping)
             panel.orderFrontRegardless()
             overlaySpace?.pinWindow(panel)
         } else {
@@ -205,7 +206,7 @@ final class NotchWindowController {
             newContent.trackingView.onMenuRequested = { [weak self] in
                 self?.showNativeMenu()
             }
-            newContent.update(state: stateMachine.state, isPaused: isSystemSleeping)
+            newContent.update(state: stateMachine.state, gaze: stateMachine.gazeVector, isPaused: isSystemSleeping)
 
             newPanel.contentView = newContent
             newPanel.setFrame(placement.panelFrame, display: true)
@@ -297,7 +298,7 @@ final class NotchWindowController {
             self.cache = newCache
             self.currentSkinID = id
             preferences.selectedSkinID = id
-            contentView?.spriteView.replaceCache(newCache)
+            contentView?.replaceCache(newCache)
             let now = ProcessInfo.processInfo.systemUptime
             stateMachine.mouseEnteredPet(now: now)
             stateMachine.mouseExitedPet(now: now)
@@ -424,7 +425,10 @@ final class NotchWindowController {
     private func handleGlobalMouseMoved() {
         guard !isSystemSleeping, let placement = currentPlacement else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastMouseSampleAt >= Self.mouseThrottleInterval else { return }
+        let interval = (contentView?.isLiveHighFPS ?? false)
+            ? Self.liveMouseThrottleInterval
+            : Self.pixelMouseThrottleInterval
+        guard now - lastMouseSampleAt >= interval else { return }
         lastMouseSampleAt = now
 
         let mouse = NSEvent.mouseLocation
@@ -476,6 +480,6 @@ final class NotchWindowController {
     }
 
     private func syncView() {
-        contentView?.update(state: stateMachine.state, isPaused: isSystemSleeping)
+        contentView?.update(state: stateMachine.state, gaze: stateMachine.gazeVector, isPaused: isSystemSleeping)
     }
 }

@@ -1,7 +1,20 @@
 import Foundation
 
+public struct PetGazeVector: Sendable, Equatable {
+    public let x: Double
+    public let y: Double
+
+    public static let zero = PetGazeVector(x: 0, y: 0)
+
+    public init(x: Double, y: Double) {
+        self.x = x
+        self.y = y
+    }
+}
+
 public struct PetStateMachine: Sendable, Equatable {
     public private(set) var state: PetAnimationState = .idle
+    public private(set) var gazeVector: PetGazeVector = .zero
     public private(set) var isHoveringPet: Bool = false
     public let config: PetBehaviorConfig
 
@@ -16,6 +29,7 @@ public struct PetStateMachine: Sendable, Equatable {
     private var microActionUntil: TimeInterval = 0
     private var microActionCursor: Int = 0
     private var lastNearbyGaze: GazeDirection?
+    private var lastNearbyGazeVector: PetGazeVector = .zero
     private var lastNearbyGazeAt: TimeInterval = -.infinity
 
     public init(config: PetBehaviorConfig = PetBehaviorConfig(), now: TimeInterval = 0) {
@@ -64,7 +78,11 @@ public struct PetStateMachine: Sendable, Equatable {
         }
 
         let direction = Self.gazeDirection(dx: dx, dy: dy, distance: distance)
+        let vector = direction == .center
+            ? .zero
+            : Self.normalizedGazeVector(dx: dx, dy: dy, distance: distance, maxRadius: config.gazeRadius)
         lastNearbyGaze = direction
+        lastNearbyGazeVector = vector
         lastNearbyGazeAt = now
         lastActivityAt = now
 
@@ -73,6 +91,7 @@ public struct PetStateMachine: Sendable, Equatable {
         }
 
         if direction == .center {
+            gazeVector = .zero
             if case .glancing = state {
                 state = .idle
                 gazeUntil = 0
@@ -80,6 +99,7 @@ public struct PetStateMachine: Sendable, Equatable {
             }
         } else {
             state = .glancing(direction)
+            gazeVector = vector
             gazeUntil = now + config.gazeHoldDuration
             blinkUntil = 0
             microActionUntil = 0
@@ -100,9 +120,12 @@ public struct PetStateMachine: Sendable, Equatable {
                    dir != .center,
                    now - lastNearbyGazeAt <= config.gazeHoldDuration {
                     state = .glancing(dir)
+                    gazeVector = lastNearbyGazeVector
                     gazeUntil = lastNearbyGazeAt + config.gazeHoldDuration
                 } else {
                     state = .idle
+                    gazeVector = .zero
+                    lastNearbyGazeVector = .zero
                     nextBlinkAt = now + config.blinkInterval
                     nextMicroActionAt = now + config.microActionInterval
                 }
@@ -111,7 +134,9 @@ public struct PetStateMachine: Sendable, Equatable {
         case .glancing:
             if now >= gazeUntil {
                 state = .idle
+                gazeVector = .zero
                 lastNearbyGaze = nil
+                lastNearbyGazeVector = .zero
                 nextBlinkAt = now + config.blinkInterval
                 nextMicroActionAt = now + config.microActionInterval
             }
@@ -161,11 +186,13 @@ public struct PetStateMachine: Sendable, Equatable {
     public mutating func systemDidWake(now: TimeInterval) {
         isHoveringPet = false
         state = .idle
+        gazeVector = .zero
         pettedUntil = 0
         gazeUntil = 0
         blinkUntil = 0
         microActionUntil = 0
         lastNearbyGaze = nil
+        lastNearbyGazeVector = .zero
         lastActivityAt = now
         nextBlinkAt = now + config.blinkInterval
         nextMicroActionAt = now + config.microActionInterval
@@ -173,21 +200,39 @@ public struct PetStateMachine: Sendable, Equatable {
 
     private mutating func enterSleep() {
         state = .sleeping
+        gazeVector = .zero
         pettedUntil = 0
         gazeUntil = 0
         blinkUntil = 0
         microActionUntil = 0
         lastNearbyGaze = nil
+        lastNearbyGazeVector = .zero
     }
 
     private mutating func triggerPet(now: TimeInterval) {
         state = .petted
+        gazeVector = .zero
         pettedUntil = now + config.petDuration
         lastActivityAt = now
         gazeUntil = 0
         blinkUntil = 0
         microActionUntil = 0
         nextMicroActionAt = now + config.microActionInterval
+    }
+
+    public static func normalizedGazeVector(
+        dx: Double,
+        dy: Double,
+        distance: Double? = nil,
+        maxRadius: Double
+    ) -> PetGazeVector {
+        let dist = distance ?? hypot(dx, dy)
+        guard dist >= 18 else {
+            return .zero
+        }
+        let span = max(1.0, maxRadius * 0.45 - 18.0)
+        let mag = min(1.0, (dist - 18.0) / span)
+        return PetGazeVector(x: (dx / dist) * mag, y: (dy / dist) * mag)
     }
 
     public static func gazeDirection(dx: Double, dy: Double, distance: Double? = nil) -> GazeDirection {

@@ -154,4 +154,43 @@ struct SkinLoaderTests {
             return false
         }
     }
+
+    @Test("Optional liveStyle decodes neko/pudding, defaults to nil, and rejects unknown values")
+    func liveStyleDecoding() throws {
+        let baseJSON = """
+        {
+          "id": "neko",
+          "name": "Neko",
+          "frameWidth": 128,
+          "frameHeight": 128,
+          "columns": 5,
+          "rendering": "smooth",
+          "animations": {
+            "idle": { "frames": [0], "fps": 2.0, "loop": true },
+            "petted": { "frames": [0], "fps": 4.0, "loop": true },
+            "sleep": { "frames": [0], "fps": 1.5, "loop": true }
+          }
+        }
+        """
+        let omitted = try SkinLoader.decodeAndValidate(data: Data(baseJSON.utf8))
+        #expect(omitted.liveStyle == nil)
+
+        let nekoJSON = baseJSON.replacingOccurrences(of: "\"rendering\": \"smooth\",", with: "\"rendering\": \"smooth\", \"liveStyle\": \"neko\",")
+        let neko = try SkinLoader.decodeAndValidate(data: Data(nekoJSON.utf8))
+        #expect(neko.liveStyle == .neko)
+
+        let puddingJSON = baseJSON.replacingOccurrences(of: "\"rendering\": \"smooth\",", with: "\"rendering\": \"smooth\", \"liveStyle\": \"pudding\",")
+        let pudding = try SkinLoader.decodeAndValidate(data: Data(puddingJSON.utf8))
+        #expect(pudding.liveStyle == .pudding)
+
+        let badJSON = baseJSON.replacingOccurrences(of: "\"rendering\": \"smooth\",", with: "\"rendering\": \"smooth\", \"liveStyle\": \"slime\",")
+        #expect {
+            try SkinLoader.decodeAndValidate(data: Data(badJSON.utf8))
+        } throws: { error in
+            if case .invalidManifest = error as? SkinLoaderError {
+                return true
+            }
+            return false
+        }
+    }
 }

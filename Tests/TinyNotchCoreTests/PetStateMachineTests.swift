@@ -169,4 +169,58 @@ struct PetStateMachineTests {
         sm.mouseMovedNearby(dx: 80, dy: 0, now: 15.2)
         #expect(sm.state == .glancing(.right))
     }
+
+    @Test("Continuous gazeVector clamps to unit circle, respects deadzone/upper display/sleep, and restores after petting")
+    func continuousGazeVectorBehavior() {
+        var sm = PetStateMachine(config: config, now: 0)
+        #expect(sm.gazeVector == .zero)
+
+        // Deadzone (< 18pt) stays zero
+        sm.mouseMovedNearby(dx: 10, dy: 10, now: 0.2)
+        #expect(sm.gazeVector == .zero)
+        #expect(sm.state == .idle)
+
+        // Above-notch external monitor (dy < -24) ignored
+        sm.mouseMovedNearby(dx: 60, dy: -40, now: 0.3)
+        #expect(sm.gazeVector == .zero)
+
+        // Nearby right-down cursor produces continuous vector with matching sign and magnitude <= 1
+        sm.mouseMovedNearby(dx: 120, dy: 80, now: 0.5)
+        #expect(sm.gazeVector.x > 0)
+        #expect(sm.gazeVector.y > 0)
+        let mag = (sm.gazeVector.x * sm.gazeVector.x + sm.gazeVector.y * sm.gazeVector.y).squareRoot()
+        #expect(mag <= 1.0001)
+        #expect(mag > 0.99)
+        let savedVector = sm.gazeVector
+
+        // Petting clears active gazeVector while happy, then restores when petting ends within gaze hold
+        sm.mouseEnteredPet(now: 0.6)
+        #expect(sm.gazeVector == .zero)
+        sm.mouseExitedPet(now: 0.6)
+        sm.tick(now: 1.3)
+        #expect(sm.state == .glancing(.downRight))
+        #expect(sm.gazeVector == savedVector)
+
+        // Gaze expiry resets vector to zero
+        sm.tick(now: 2.0)
+        #expect(sm.state == .idle)
+        #expect(sm.gazeVector == .zero)
+
+        // Sleeping ignores nearby cursor movement
+        sm.mouseMovedNearby(dx: -80, dy: 40, now: 2.1)
+        #expect(sm.gazeVector.x < 0)
+        sm.systemWillSleep(now: 2.2)
+        #expect(sm.gazeVector == .zero)
+        sm.mouseMovedNearby(dx: 80, dy: 40, now: 2.3)
+        #expect(sm.gazeVector == .zero)
+
+        // Wake resets vector cleanly
+        sm.systemDidWake(now: 10.0)
+        #expect(sm.gazeVector == .zero)
+
+        // Normalized helper continuity near deadzone edge
+        let nearEdge = PetStateMachine.normalizedGazeVector(dx: 20, dy: 0, maxRadius: 200)
+        #expect(nearEdge.x > 0 && nearEdge.x < 0.05)
+        #expect(nearEdge.y == 0)
+    }
 }

@@ -99,6 +99,7 @@
   "frameHeight" : 128,
   "frameWidth" : 128,
   "id" : "pudding",
+  "liveStyle" : "pudding",
   "name" : "Pudding",
   "pixelScale" : 1,
   "rendering" : "smooth"
