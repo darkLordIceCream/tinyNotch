@@ -1,0 +1,178 @@
+import Foundation
+
+public struct PetStateMachine: Sendable, Equatable {
+    public private(set) var state: PetAnimationState = .idle
+    public private(set) var isHoveringPet: Bool = false
+    public let config: PetBehaviorConfig
+
+    private var lastActivityAt: TimeInterval
+    private var pettedUntil: TimeInterval = 0
+    private var gazeUntil: TimeInterval = 0
+    private var nextBlinkAt: TimeInterval
+    private var blinkUntil: TimeInterval = 0
+    private var lastNearbyGaze: GazeDirection?
+    private var lastNearbyGazeAt: TimeInterval = -.infinity
+
+    public init(config: PetBehaviorConfig = PetBehaviorConfig(), now: TimeInterval = 0) {
+        self.config = config
+        self.lastActivityAt = now
+        self.nextBlinkAt = now + config.blinkInterval
+    }
+
+    /// Call when the cursor enters or glides across the cat ear hit area.
+    public mutating func mouseEnteredPet(now: TimeInterval) {
+        isHoveringPet = true
+        triggerPet(now: now)
+    }
+
+    public mutating func mouseMovedOverPet(now: TimeInterval) {
+        isHoveringPet = true
+        triggerPet(now: now)
+    }
+
+    public mutating func mouseExitedPet(now: TimeInterval) {
+        isHoveringPet = false
+        // Keep petting glow briefly after cursor leaves, then transition smoothly via tick.
+        if state == .petted {
+            pettedUntil = min(pettedUntil, now + 0.65)
+        }
+    }
+
+    /// Updates subtle eye-tracking when cursor moves in screen-visual space relative to the cat center.
+    /// `dx > 0` means right of cat; `dy > 0` means below cat.
+    public mutating func mouseMovedNearby(dx: Double, dy: Double, now: TimeInterval) {
+        let distance = hypot(dx, dy)
+        guard distance <= config.gazeRadius else {
+            return
+        }
+
+        // Respectful stillness: distant or nearby cursor passes do NOT wake a sleeping cat.
+        // Only petting directly over the cat wakes it up.
+        guard !state.isSleeping else {
+            return
+        }
+
+        let direction = Self.gazeDirection(dx: dx, dy: dy, distance: distance)
+        lastNearbyGaze = direction
+        lastNearbyGazeAt = now
+        lastActivityAt = now
+
+        if state == .petted {
+            return
+        }
+
+        if direction == .center {
+            if case .glancing = state {
+                state = .idle
+                gazeUntil = 0
+                nextBlinkAt = now + config.blinkInterval
+            }
+        } else {
+            state = .glancing(direction)
+            gazeUntil = now + config.gazeHoldDuration
+            blinkUntil = 0
+        }
+    }
+
+    public mutating func tick(now: TimeInterval) {
+        switch state {
+        case .petted:
+            if isHoveringPet {
+                pettedUntil = now + config.petDuration
+                lastActivityAt = now
+                return
+            }
+            if now >= pettedUntil {
+                if let dir = lastNearbyGaze,
+                   dir != .center,
+                   now - lastNearbyGazeAt <= config.gazeHoldDuration {
+                    state = .glancing(dir)
+                    gazeUntil = lastNearbyGazeAt + config.gazeHoldDuration
+                } else {
+                    state = .idle
+                    nextBlinkAt = now + config.blinkInterval
+                }
+            }
+
+        case .glancing:
+            if now >= gazeUntil {
+                state = .idle
+                lastNearbyGaze = nil
+                nextBlinkAt = now + config.blinkInterval
+            }
+
+        case .blink:
+            if now - lastActivityAt >= config.sleepTimeout {
+                state = .sleeping
+                blinkUntil = 0
+                gazeUntil = 0
+                lastNearbyGaze = nil
+            } else if now >= blinkUntil {
+                state = .idle
+                nextBlinkAt = now + config.blinkInterval
+            }
+
+        case .idle:
+            if now - lastActivityAt >= config.sleepTimeout {
+                state = .sleeping
+                blinkUntil = 0
+                gazeUntil = 0
+                lastNearbyGaze = nil
+            } else if now >= nextBlinkAt {
+                state = .blink
+                blinkUntil = now + config.blinkDuration
+            }
+
+        case .sleeping:
+            break
+        }
+    }
+
+    public mutating func systemWillSleep(now: TimeInterval) {
+        isHoveringPet = false
+        state = .sleeping
+        pettedUntil = 0
+        gazeUntil = 0
+        blinkUntil = 0
+        lastNearbyGaze = nil
+        lastActivityAt = now
+    }
+
+    public mutating func systemDidWake(now: TimeInterval) {
+        isHoveringPet = false
+        state = .idle
+        pettedUntil = 0
+        gazeUntil = 0
+        blinkUntil = 0
+        lastNearbyGaze = nil
+        lastActivityAt = now
+        nextBlinkAt = now + config.blinkInterval
+    }
+
+    private mutating func triggerPet(now: TimeInterval) {
+        state = .petted
+        pettedUntil = now + config.petDuration
+        lastActivityAt = now
+        gazeUntil = 0
+        blinkUntil = 0
+    }
+
+    public static func gazeDirection(dx: Double, dy: Double, distance: Double? = nil) -> GazeDirection {
+        let dist = distance ?? hypot(dx, dy)
+        guard dist >= 18 else {
+            return .center
+        }
+        let nx = dx / dist
+        let ny = dy / dist
+
+        if ny > 0.35 {
+            if nx < -0.35 { return .downLeft }
+            if nx > 0.35 { return .downRight }
+            return .down
+        } else {
+            if nx < -0.3 { return .left }
+            if nx > 0.3 { return .right }
+            return .center
+        }
+    }
+}

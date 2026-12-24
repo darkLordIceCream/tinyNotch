@@ -16,19 +16,29 @@ else
   echo "==> Bundling TinyNotch.app (also compiles TinyNotchCore for tests)"
   ./scripts/bundle-app.sh "$CONFIG"
 
-  echo "==> Running Swift Testing suite via swiftc + swiftpm-testing-helper"
+  echo "==> Running Swift Testing suite via swiftc"
   SDK="$(xcrun --show-sdk-path)"
   BUILD_DIR="$ROOT_DIR/.build/clt"
   CLT_FRAMEWORKS="/Library/Developer/CommandLineTools/Library/Developer/Frameworks"
   CLT_USR_LIB="/Library/Developer/CommandLineTools/Library/Developer/usr/lib"
   TESTING_PLUGIN="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing"
-  TESTING_HELPER="/Library/Developer/CommandLineTools/usr/libexec/swift/pm/swiftpm-testing-helper"
+
+  cat > "$BUILD_DIR/TinyNotchTestRunner.swift" <<'SWIFT'
+import Testing
+
+@main
+struct TinyNotchTestRunner {
+    static func main() async {
+        await Testing.__swiftPMEntryPoint() as Never
+    }
+}
+SWIFT
 
   TEST_SOURCES=()
   while IFS= read -r line; do TEST_SOURCES+=("$line"); done < <(find Tests/TinyNotchCoreTests -name '*.swift' | sort)
 
   swiftc -swift-version 6 -target arm64-apple-macosx14.0 -sdk "$SDK" \
-    -Onone -g -parse-as-library -emit-library \
+    -Onone -g -parse-as-library \
     -module-name TinyNotchCoreTests \
     -I "$BUILD_DIR" -L "$BUILD_DIR" -lTinyNotchCore \
     -I "$CLT_FRAMEWORKS" -F "$CLT_FRAMEWORKS" \
@@ -36,10 +46,11 @@ else
     -framework Testing \
     -Xlinker -rpath -Xlinker "$CLT_FRAMEWORKS" \
     -Xlinker -rpath -Xlinker "$CLT_USR_LIB" \
-    -o "$BUILD_DIR/libTinyNotchCoreTests.dylib" \
+    -o "$BUILD_DIR/TinyNotchCoreTestsRunner" \
+    "$BUILD_DIR/TinyNotchTestRunner.swift" \
     "${TEST_SOURCES[@]}"
 
-  "$TESTING_HELPER" --test-bundle-path "$BUILD_DIR/libTinyNotchCoreTests.dylib"
+  "$BUILD_DIR/TinyNotchCoreTestsRunner"
 fi
 
 APP_DIR="$ROOT_DIR/build/TinyNotch.app"
