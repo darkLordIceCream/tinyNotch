@@ -108,7 +108,6 @@ final class NotchQuickMenuPanel {
     private weak var pinnedOverlaySpace: NotchOverlaySpace?
     private nonisolated(unsafe) var globalClickMonitor: Any?
     private nonisolated(unsafe) var localClickMonitor: Any?
-    private nonisolated(unsafe) var localKeyMonitor: Any?
 
     deinit {
         final class MonitorBox: @unchecked Sendable {
@@ -116,7 +115,7 @@ final class NotchQuickMenuPanel {
             init(_ monitors: [Any]) { self.monitors = monitors }
             func remove() { monitors.forEach { NSEvent.removeMonitor($0) } }
         }
-        let active = [globalClickMonitor, localClickMonitor, localKeyMonitor].compactMap { $0 }
+        let active = [globalClickMonitor, localClickMonitor].compactMap { $0 }
         guard !active.isEmpty else { return }
         let box = MonitorBox(active)
         if Thread.isMainThread {
@@ -160,7 +159,7 @@ final class NotchQuickMenuPanel {
         if overlaySpace != nil {
             newPanel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 4)
         } else {
-            newPanel.level = .screenSaver
+            newPanel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
         }
         newPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         newPanel.isOpaque = false
@@ -169,6 +168,7 @@ final class NotchQuickMenuPanel {
         newPanel.isMovable = false
         newPanel.hidesOnDeactivate = false
         newPanel.isReleasedWhenClosed = false
+        contentView.translatesAutoresizingMaskIntoConstraints = true
         newPanel.contentView = contentView
         newPanel.setFrame(frame, display: true)
         newPanel.orderFrontRegardless()
@@ -324,23 +324,12 @@ final class NotchQuickMenuPanel {
             }
         }
         localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-            let shouldDismiss = MainActor.assumeIsolated { () -> Bool in
-                guard let self, let panel = self.panel else { return false }
-                if event.window == panel { return false }
-                // Allow PetTrackingView Option+Click to toggle itself directly.
-                if event.modifierFlags.contains(.option) { return false }
+            MainActor.assumeIsolated {
+                guard let self, let panel = self.panel else { return }
+                if event.window == panel { return }
+                // Allow PetTrackingView Option+Left-Click to toggle itself directly.
+                if event.type == .leftMouseDown && event.modifierFlags.contains(.option) { return }
                 self.dismiss()
-                return false
-            }
-            _ = shouldDismiss
-            return event
-        }
-        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
-            if event.keyCode == 53 { // Escape
-                MainActor.assumeIsolated {
-                    self?.dismiss()
-                }
-                return nil
             }
             return event
         }
@@ -361,10 +350,6 @@ final class NotchQuickMenuPanel {
         if let localClickMonitor {
             NSEvent.removeMonitor(localClickMonitor)
             self.localClickMonitor = nil
-        }
-        if let localKeyMonitor {
-            NSEvent.removeMonitor(localKeyMonitor)
-            self.localKeyMonitor = nil
         }
     }
 }

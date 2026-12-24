@@ -313,8 +313,8 @@ def build_frames(pal: SkinPalette):
     f = new_frame()
     draw_base(f, pal, y_off=0, bright_blush=True, hide_nose=True)
     draw_closed_eyes(f, pal, y_off=0)
-    rect(frame := f, 9, 12, 2, 2, YAWN_INNER)
-    px(frame, 9, 13, YAWN_TONGUE)
+    rect(f, 9, 12, 2, 2, YAWN_INNER)
+    px(f, 9, 13, YAWN_TONGUE)
     frames.append(f)
 
     # 14: yawn_1 (big cozy yawn!)

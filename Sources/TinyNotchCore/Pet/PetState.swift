@@ -79,7 +79,7 @@ public struct PetBehaviorConfig: Sendable, Equatable {
         sleepTimeout: TimeInterval = 25.0,
         blinkInterval: TimeInterval = 4.2,
         blinkDuration: TimeInterval = 0.16,
-        microActionInterval: TimeInterval = 11.0,
+        microActionInterval: TimeInterval = 6.5,
         microActionDuration: TimeInterval = 1.6
     ) {
         self.petDuration = petDuration

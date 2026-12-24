@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let preferredID = preferences.selectedSkinID
         let preferredDescriptor = mergedSkins[preferredID] ?? mergedSkins["mochi"]
-        let fallbackDescriptor = bundledSkins["mochi"]
+        let fallbackDescriptor = bundledSkins[preferredID] ?? bundledSkins["mochi"]
 
         guard let (resolvedID, cache) = loadBestSkinCache(
             preferred: preferredDescriptor,

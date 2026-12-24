@@ -54,7 +54,11 @@ hdiutil create \
   "$RW_DMG" >/dev/null
 
 hdiutil attach "$RW_DMG" -mountpoint "$MOUNT_DIR" -nobrowse -noverify -quiet
-SetFile -a C "$MOUNT_DIR"
+if command -v SetFile >/dev/null 2>&1; then
+  SetFile -a C "$MOUNT_DIR"
+elif xcrun -f SetFile >/dev/null 2>&1; then
+  xcrun SetFile -a C "$MOUNT_DIR"
+fi
 hdiutil detach "$MOUNT_DIR" -quiet
 
 hdiutil convert "$RW_DMG" \
