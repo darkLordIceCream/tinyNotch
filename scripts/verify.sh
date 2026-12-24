@@ -13,17 +13,31 @@ if swift package dump-package >/dev/null 2>&1; then
   echo "==> Bundling TinyNotch.app"
   ./scripts/bundle-app.sh "$CONFIG"
 else
-  echo "==> Bundling TinyNotch.app (also compiles TinyNotchCore for tests)"
+  echo "==> Bundling TinyNotch.app"
   ./scripts/bundle-app.sh "$CONFIG"
 
   echo "==> Running Swift Testing suite via swiftc"
   SDK="$(xcrun --show-sdk-path)"
-  BUILD_DIR="$ROOT_DIR/.build/clt"
+  TEST_BUILD_DIR="$ROOT_DIR/.build/clt-test"
+  rm -rf "$TEST_BUILD_DIR"
+  mkdir -p "$TEST_BUILD_DIR"
   CLT_FRAMEWORKS="/Library/Developer/CommandLineTools/Library/Developer/Frameworks"
   CLT_USR_LIB="/Library/Developer/CommandLineTools/Library/Developer/usr/lib"
   TESTING_PLUGIN="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing"
 
-  cat > "$BUILD_DIR/TinyNotchTestRunner.swift" <<'SWIFT'
+  CORE_SOURCES=()
+  while IFS= read -r line; do CORE_SOURCES+=("$line"); done < <(find Sources/TinyNotchCore -name '*.swift' | sort)
+
+  # Always compile a dedicated testable TinyNotchCore so --release app stays free of -enable-testing.
+  swiftc -swift-version 6 -target arm64-apple-macosx14.0 -sdk "$SDK" \
+    -Onone -g -enable-testing -parse-as-library -whole-module-optimization \
+    -module-name TinyNotchCore \
+    -emit-module -emit-module-path "$TEST_BUILD_DIR/TinyNotchCore.swiftmodule" \
+    -emit-object -o "$TEST_BUILD_DIR/TinyNotchCore.o" \
+    "${CORE_SOURCES[@]}"
+  ar rcs "$TEST_BUILD_DIR/libTinyNotchCore.a" "$TEST_BUILD_DIR/TinyNotchCore.o"
+
+  cat > "$TEST_BUILD_DIR/TinyNotchTestRunner.swift" <<'SWIFT'
 import Testing
 
 @main
@@ -40,17 +54,17 @@ SWIFT
   swiftc -swift-version 6 -target arm64-apple-macosx14.0 -sdk "$SDK" \
     -Onone -g -parse-as-library \
     -module-name TinyNotchCoreTests \
-    -I "$BUILD_DIR" -L "$BUILD_DIR" -lTinyNotchCore \
+    -I "$TEST_BUILD_DIR" -L "$TEST_BUILD_DIR" -lTinyNotchCore \
     -I "$CLT_FRAMEWORKS" -F "$CLT_FRAMEWORKS" \
     -plugin-path "$TESTING_PLUGIN" \
     -framework Testing \
     -Xlinker -rpath -Xlinker "$CLT_FRAMEWORKS" \
     -Xlinker -rpath -Xlinker "$CLT_USR_LIB" \
-    -o "$BUILD_DIR/TinyNotchCoreTestsRunner" \
-    "$BUILD_DIR/TinyNotchTestRunner.swift" \
+    -o "$TEST_BUILD_DIR/TinyNotchCoreTestsRunner" \
+    "$TEST_BUILD_DIR/TinyNotchTestRunner.swift" \
     "${TEST_SOURCES[@]}"
 
-  "$BUILD_DIR/TinyNotchCoreTestsRunner"
+  "$TEST_BUILD_DIR/TinyNotchCoreTestsRunner"
 fi
 
 APP_DIR="$ROOT_DIR/build/TinyNotch.app"

@@ -55,7 +55,7 @@ else
 
   echo "==> Compiling TinyNotchCore"
   swiftc -swift-version 6 -target arm64-apple-macosx14.0 -sdk "$SDK" \
-    "${OPT_FLAGS[@]}" "${TEST_FLAGS[@]}" -parse-as-library -whole-module-optimization \
+    "${OPT_FLAGS[@]}" ${TEST_FLAGS[@]+"${TEST_FLAGS[@]}"} -parse-as-library -whole-module-optimization \
     -module-name TinyNotchCore \
     -emit-module -emit-module-path "$BUILD_DIR/TinyNotchCore.swiftmodule" \
     -emit-object -o "$BUILD_DIR/TinyNotchCore.o" \

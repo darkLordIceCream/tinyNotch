@@ -60,11 +60,23 @@ MacBook 的物理刘海并不好看，而市面上的大多数刘海工具往往
 
 ## 快速开始
 
-### 环境要求
+### 直接下载 Release（推荐）
+
+前往 [GitHub Releases](https://github.com/darkLordIceCream/tinyNotch/releases) 下载 `TinyNotch-v0.1.0-macos-arm64.dmg`，将 `TinyNotch.app` 拖入 **Applications**。
+
+> 当前构建为本地 ad-hoc 签名（未经过 Apple 公证），首次打开前若系统提示“无法验证开发者”，可执行一次：
+>
+> ```bash
+> xattr -cr /Applications/TinyNotch.app && open /Applications/TinyNotch.app
+> ```
+
+### 从源码构建
+
+#### 环境要求
 - Apple Silicon MacBook，**macOS 14.0+**
 - Swift 6 Command Line Tools（**无需安装 Xcode.app**）
 
-### 构建与运行
+#### 构建与运行
 
 ```bash
 git clone https://github.com/darkLordIceCream/tinyNotch.git
