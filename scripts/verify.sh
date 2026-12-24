@@ -98,6 +98,9 @@ assert skin.get("frameCount") == 19, f"expected 19 frames: {data}"
 skin_map = {s.get("id"): s for s in (data.get("availableSkins") or [])}
 expected = {"mochi", "kuro", "shiba", "neko", "pudding"}
 assert expected.issubset(skin_map.keys()), f"expected {expected} skins, got {set(skin_map.keys())}"
+for sid in ("mochi", "kuro", "shiba"):
+    assert skin_map[sid].get("rendering") == "pixel", f"expected {sid} rendering == pixel: {skin_map[sid]}"
+    assert skin_map[sid].get("frameCount") == 19, f"expected {sid} frameCount == 19: {skin_map[sid]}"
 for sid in ("neko", "pudding"):
     assert skin_map[sid].get("rendering") == "smooth", f"expected {sid} rendering == smooth: {skin_map[sid]}"
     assert skin_map[sid].get("frameCount") == 19, f"expected {sid} frameCount == 19: {skin_map[sid]}"

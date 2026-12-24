@@ -130,15 +130,14 @@ final class PetSpriteView: NSView {
     }
 
     private func applyRenderingFilter() {
-        let filter: CALayerContentsFilter
         switch cache.descriptor.manifest.rendering {
         case .pixel:
-            filter = .nearest
+            spriteLayer.magnificationFilter = .nearest
+            spriteLayer.minificationFilter = .nearest
         case .smooth:
-            filter = .trilinear
+            spriteLayer.magnificationFilter = .linear
+            spriteLayer.minificationFilter = .trilinear
         }
-        spriteLayer.magnificationFilter = filter
-        spriteLayer.minificationFilter = filter
     }
 
     private func renderCurrentFrame() {

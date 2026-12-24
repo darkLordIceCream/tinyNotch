@@ -123,4 +123,35 @@ struct SkinLoaderTests {
         let manifest = try SkinLoader.decodeAndValidate(data: Data(smoothJSON.utf8))
         #expect(manifest.rendering == .smooth)
     }
+
+    @Test("Omitted pixelScale defaults to 1.0 and unknown rendering string throws")
+    func optionalPixelScaleAndInvalidRendering() throws {
+        let minimalJSON = """
+        {
+          "id": "min",
+          "name": "Min",
+          "frameWidth": 20,
+          "frameHeight": 20,
+          "columns": 2,
+          "animations": {
+            "idle": { "frames": [0], "fps": 2.0, "loop": true },
+            "petted": { "frames": [0], "fps": 4.0, "loop": true },
+            "sleep": { "frames": [0], "fps": 1.5, "loop": true }
+          }
+        }
+        """
+        let minimal = try SkinLoader.decodeAndValidate(data: Data(minimalJSON.utf8))
+        #expect(minimal.pixelScale == 1.0)
+        #expect(minimal.rendering == .pixel)
+
+        let badRenderingJSON = minimalJSON.replacingOccurrences(of: "\"name\": \"Min\",", with: "\"name\": \"Min\", \"rendering\": \"voxel\",")
+        #expect {
+            try SkinLoader.decodeAndValidate(data: Data(badRenderingJSON.utf8))
+        } throws: { error in
+            if case .invalidManifest = error as? SkinLoaderError {
+                return true
+            }
+            return false
+        }
+    }
 }

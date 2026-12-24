@@ -127,6 +127,8 @@ final class NotchWindowController {
         relocateWorkItem?.cancel()
         relocateWorkItem = nil
 
+        nativeMenu.dismiss()
+
         tickTimer?.invalidate()
         tickTimer = nil
 
@@ -161,6 +163,7 @@ final class NotchWindowController {
     private func applyPlacement() {
         let screens = Self.currentScreenDescriptors()
         guard let placement = NotchGeometry.resolve(screens: screens, preferredSide: preferredSide) else {
+            nativeMenu.dismiss()
             currentPlacement = nil
             panel?.orderOut(nil)
             contentView?.update(state: stateMachine.state, isPaused: true)
@@ -239,7 +242,7 @@ final class NotchWindowController {
                 if li != ri { return li < ri }
                 return lhs.manifest.name.localizedCaseInsensitiveCompare(rhs.manifest.name) == .orderedAscending
             }
-            .map { (id: $0.manifest.id, name: $0.manifest.name, rendering: $0.manifest.rendering) }
+            .map { (id: $0.manifest.id, name: $0.manifest.name, rendering: $0.manifest.rendering, isUserOverride: $0.isUserOverride) }
 
         let config = NativeMenuConfiguration(
             currentSide: preferredSide,
@@ -284,7 +287,10 @@ final class NotchWindowController {
     }
 
     private func switchSkin(id: String) {
-        guard id != currentSkinID, let descriptor = availableSkins[id] else { return }
+        guard let descriptor = availableSkins[id],
+              id != currentSkinID || descriptor.isUserOverride else {
+            return
+        }
         do {
             let newCache = try SpriteSheetCache(descriptor: descriptor)
             try newCache.preloadAllFrames()
@@ -450,6 +456,7 @@ final class NotchWindowController {
 
     private func handleSystemWillSleep() {
         isSystemSleeping = true
+        nativeMenu.dismiss()
         tickTimer?.invalidate()
         tickTimer = nil
         stateMachine.systemWillSleep(now: ProcessInfo.processInfo.systemUptime)

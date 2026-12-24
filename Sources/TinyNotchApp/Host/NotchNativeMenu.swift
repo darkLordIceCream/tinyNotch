@@ -5,7 +5,7 @@ import TinyNotchCore
 struct NativeMenuConfiguration {
     let currentSide: NotchSide
     let currentSkinID: String
-    let skins: [(id: String, name: String, rendering: SkinRenderingMode)]
+    let skins: [(id: String, name: String, rendering: SkinRenderingMode, isUserOverride: Bool)]
     let launchAtLoginEnabled: Bool
     let onSelectSide: (NotchSide) -> Void
     let onSelectSkin: (String) -> Void
@@ -32,14 +32,31 @@ private final class MenuItemActionTarget: NSObject {
 @MainActor
 final class NotchNativeMenu {
     private var activeTargets: [MenuItemActionTarget] = []
-    private var isQuitting = false
+    private var isPresenting = false
+    private weak var activeMenu: NSMenu?
+    private var shouldRestoreFocus = true
+    private var shouldQuit = false
+
+    func dismiss() {
+        activeMenu?.cancelTracking()
+    }
 
     func show(from anchorView: NSView, configuration config: NativeMenuConfiguration) {
+        guard !isPresenting else { return }
+        isPresenting = true
         activeTargets.removeAll()
-        isQuitting = false
+        shouldRestoreFocus = true
+        shouldQuit = false
 
         let menu = NSMenu(title: "TinyNotch")
         menu.autoenablesItems = false
+        activeMenu = menu
+
+        defer {
+            activeMenu = nil
+            activeTargets.removeAll()
+            isPresenting = false
+        }
 
         // Position items
         menu.addItem(makeItem(
@@ -82,7 +99,9 @@ final class NotchNativeMenu {
             title: "打开皮肤目录…",
             symbol: "folder",
             checked: false
-        ) {
+        ) { [weak self] in
+            // Let Finder stay focused instead of restoring the previous app.
+            self?.shouldRestoreFocus = false
             config.onOpenSkinsDirectory()
         })
 
@@ -102,14 +121,14 @@ final class NotchNativeMenu {
 
         menu.addItem(.separator())
 
-        // Quit
+        // Quit (deferred until after menu.popUp unwinds cleanly)
         menu.addItem(makeItem(
             title: "退出 TinyNotch",
             symbol: "xmark.circle",
             checked: false
         ) { [weak self] in
-            self?.isQuitting = true
-            config.onQuit()
+            self?.shouldRestoreFocus = false
+            self?.shouldQuit = true
         })
 
         let ownPID = ProcessInfo.processInfo.processIdentifier
@@ -122,8 +141,17 @@ final class NotchNativeMenu {
         // PetTrackingView is unflipped (y = 0 is bottom edge of ear), so y = -6 opens cleanly below the cat.
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -6), in: anchorView)
 
-        activeTargets.removeAll()
-        if !isQuitting {
+        if shouldQuit {
+            let quitAction = config.onQuit
+            DispatchQueue.main.async {
+                quitAction()
+            }
+            return
+        }
+
+        // Only restore focus if TinyNotch is still frontmost (avoids overriding clicks into another app).
+        if shouldRestoreFocus,
+           NSWorkspace.shared.frontmostApplication?.processIdentifier == ownPID {
             previousApp?.activate()
         }
     }
@@ -149,16 +177,20 @@ final class NotchNativeMenu {
         return image?.withSymbolConfiguration(config)
     }
 
-    private static func displayLabel(for skin: (id: String, name: String, rendering: SkinRenderingMode)) -> String {
-        switch skin.id {
-        case "mochi": return "Mochi · 像素猫"
-        case "kuro": return "Kuro · 黑猫"
-        case "shiba": return "Shiba · 柴犬"
-        case "neko": return "Neko · 现代矢量"
-        case "pudding": return "Pudding · 3D 黏土"
-        default:
-            let style = skin.rendering == .smooth ? "高清" : "像素"
-            return "\(skin.name) · \(style)"
+    private static func displayLabel(
+        for skin: (id: String, name: String, rendering: SkinRenderingMode, isUserOverride: Bool)
+    ) -> String {
+        if !skin.isUserOverride {
+            switch skin.id {
+            case "mochi": return "Mochi · 像素猫"
+            case "kuro": return "Kuro · 黑猫"
+            case "shiba": return "Shiba · 柴犬"
+            case "neko": return "Neko · 现代矢量"
+            case "pudding": return "Pudding · 3D 黏土"
+            default: break
+            }
         }
+        let style = skin.rendering == .smooth ? "高清" : "像素"
+        return "\(skin.name) · \(style)"
     }
 }
