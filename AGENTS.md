@@ -12,9 +12,9 @@
   - Menu bar tray icon (`MenuBarExtra`)
   - Always-visible expanded interaction card / feed buttons / settings popover
   - Global `ignoresMouseEvents = true`
-  - System `.contextMenu` / `NSMenu` on `nonactivatingPanel`
-- Approved hidden quick menu exception (v0.1.1+):
-  - Invisible-by-default `Option + Click` (`⌥ + 点击小猫`) custom AppKit `NotchQuickMenuPanel` containing only: Side (`左侧`/`右侧`), Skin picker, Launch at Login (`SMAppService`), and Quit.
+  - Unactivated `.contextMenu` that flashes/dismisses without temporary app activation
+- Approved hidden native menu exception (v0.1.2+):
+  - Invisible-by-default **Right-Click or `Option + Left-Click`** true macOS native `NSMenu` (with SF Symbols, temporary `NSApp.activate()`, and automatic focus restoration to the previous foreground app) containing only: Side (`刘海左侧`/`刘海右侧`), Skins submenu (`皮肤` + `打开皮肤目录…`), Launch at Login (`SMAppService`), and Quit.
 
 ## Rejected Approaches (Do Not Re-Propose)
 - Rust / Tauri / pure Rust GUI (high friction with macOS `NSPanel`, notch geometry, and fullscreen Space behavior)

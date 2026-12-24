@@ -7,16 +7,15 @@ import TinyNotchCore
 final class NotchWindowController {
     private var cache: SpriteSheetCache
     private let preferences: PetPreferencesStore
-    private let availableSkins: [String: LoadedSkinDescriptor]
+    private var availableSkins: [String: LoadedSkinDescriptor]
     private var currentSkinID: String
     private var preferredSide: NotchSide
     private var stateMachine: PetStateMachine
     private var panel: NotchPanel?
     private var contentView: NotchContentView?
     private var overlaySpace: NotchOverlaySpace?
-    private let quickMenu = NotchQuickMenuPanel()
+    private let nativeMenu = NotchNativeMenu()
     private var currentPlacement: NotchPlacement?
-    private var currentScreenFrame: CGRect?
     private var isSystemSleeping: Bool = false
 
     private nonisolated(unsafe) var tickTimer: Timer?
@@ -128,8 +127,6 @@ final class NotchWindowController {
         relocateWorkItem?.cancel()
         relocateWorkItem = nil
 
-        quickMenu.dismiss()
-
         tickTimer?.invalidate()
         tickTimer = nil
 
@@ -159,22 +156,18 @@ final class NotchWindowController {
         panel = nil
         contentView = nil
         currentPlacement = nil
-        currentScreenFrame = nil
     }
 
     private func applyPlacement() {
         let screens = Self.currentScreenDescriptors()
         guard let placement = NotchGeometry.resolve(screens: screens, preferredSide: preferredSide) else {
-            quickMenu.dismiss()
             currentPlacement = nil
-            currentScreenFrame = nil
             panel?.orderOut(nil)
             contentView?.update(state: stateMachine.state, isPaused: true)
             return
         }
 
         currentPlacement = placement
-        currentScreenFrame = screens.first(where: { $0.id == placement.screenID })?.frame ?? screens.first?.frame
 
         let isFloating: Bool
         if case .floating = placement.mode {
@@ -206,8 +199,8 @@ final class NotchWindowController {
             newContent.trackingView.onMouseExited = { [weak self] in
                 self?.handleMouseExitedPet()
             }
-            newContent.trackingView.onOptionClicked = { [weak self] in
-                self?.toggleQuickMenu()
+            newContent.trackingView.onMenuRequested = { [weak self] in
+                self?.showNativeMenu()
             }
             newContent.update(state: stateMachine.state, isPaused: isSystemSleeping)
 
@@ -227,26 +220,28 @@ final class NotchWindowController {
         }
     }
 
-    private func toggleQuickMenu() {
-        guard !isSystemSleeping else { return }
-        if quickMenu.isVisible {
-            quickMenu.dismiss()
-            return
+    private func refreshAvailableSkins() {
+        let discovered = SkinLoader.discoverSkins(bundledDirectory: AppResources.bundledSkinsDirectory())
+        if !discovered.isEmpty {
+            availableSkins = discovered
         }
-        guard let placement = currentPlacement,
-              let screenFrame = currentScreenFrame else {
-            return
-        }
+    }
 
+    private func showNativeMenu() {
+        guard !isSystemSleeping, let anchorView = contentView?.trackingView else { return }
+        refreshAvailableSkins()
+
+        let skinOrder = ["mochi", "kuro", "shiba", "neko", "pudding"]
         let orderedSkins = availableSkins.values
-            .sorted(by: { lhs, rhs in
-                if lhs.manifest.id == "mochi" { return true }
-                if rhs.manifest.id == "mochi" { return false }
+            .sorted { lhs, rhs in
+                let li = skinOrder.firstIndex(of: lhs.manifest.id) ?? Int.max
+                let ri = skinOrder.firstIndex(of: rhs.manifest.id) ?? Int.max
+                if li != ri { return li < ri }
                 return lhs.manifest.name.localizedCaseInsensitiveCompare(rhs.manifest.name) == .orderedAscending
-            })
-            .map { (id: $0.manifest.id, name: $0.manifest.name) }
+            }
+            .map { (id: $0.manifest.id, name: $0.manifest.name, rendering: $0.manifest.rendering) }
 
-        let config = QuickMenuConfiguration(
+        let config = NativeMenuConfiguration(
             currentSide: preferredSide,
             currentSkinID: currentSkinID,
             skins: orderedSkins,
@@ -257,6 +252,9 @@ final class NotchWindowController {
             onSelectSkin: { [weak self] skinID in
                 self?.switchSkin(id: skinID)
             },
+            onOpenSkinsDirectory: { [weak self] in
+                self?.openSkinsDirectory()
+            },
             onToggleLaunchAtLogin: {
                 LaunchAtLoginManager.toggle()
             },
@@ -265,12 +263,17 @@ final class NotchWindowController {
             }
         )
 
-        quickMenu.show(
-            near: placement.hitRect,
-            on: screenFrame,
-            configuration: config,
-            overlaySpace: overlaySpace
-        )
+        nativeMenu.show(from: anchorView, configuration: config)
+    }
+
+    private func openSkinsDirectory() {
+        let url = SkinLoader.defaultUserSkinsDirectory()
+        do {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(url)
+        } catch {
+            fputs("TinyNotch warning: failed to open skins directory \(url.path): \(error)\n", stderr)
+        }
     }
 
     private func switchSide(_ side: NotchSide) {
@@ -289,8 +292,9 @@ final class NotchWindowController {
             self.currentSkinID = id
             preferences.selectedSkinID = id
             contentView?.spriteView.replaceCache(newCache)
-            stateMachine.mouseEnteredPet(now: ProcessInfo.processInfo.systemUptime)
-            stateMachine.mouseExitedPet(now: ProcessInfo.processInfo.systemUptime)
+            let now = ProcessInfo.processInfo.systemUptime
+            stateMachine.mouseEnteredPet(now: now)
+            stateMachine.mouseExitedPet(now: now)
             syncView()
         } catch {
             fputs("TinyNotch warning: failed to switch skin to '\(id)': \(error)\n", stderr)
@@ -303,7 +307,6 @@ final class NotchWindowController {
         workItem = DispatchWorkItem { [weak self] in
             guard !workItem.isCancelled else { return }
             MainActor.assumeIsolated {
-                self?.quickMenu.dismiss()
                 self?.applyPlacement()
             }
         }
@@ -447,7 +450,6 @@ final class NotchWindowController {
 
     private func handleSystemWillSleep() {
         isSystemSleeping = true
-        quickMenu.dismiss()
         tickTimer?.invalidate()
         tickTimer = nil
         stateMachine.systemWillSleep(now: ProcessInfo.processInfo.systemUptime)

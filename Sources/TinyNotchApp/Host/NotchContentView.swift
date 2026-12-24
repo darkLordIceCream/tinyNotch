@@ -6,7 +6,7 @@ final class PetTrackingView: NSView {
     var onMouseEntered: (() -> Void)?
     var onMouseMovedOverPet: (() -> Void)?
     var onMouseExited: (() -> Void)?
-    var onOptionClicked: (() -> Void)?
+    var onMenuRequested: (() -> Void)?
 
     private var trackingAreaRef: NSTrackingArea?
 
@@ -50,10 +50,14 @@ final class PetTrackingView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         if event.modifierFlags.contains(.option) {
-            onOptionClicked?()
+            onMenuRequested?()
         } else {
             onMouseMovedOverPet?()
         }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        onMenuRequested?()
     }
 }
 

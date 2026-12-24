@@ -52,8 +52,11 @@ MacBook 的物理刘海并不好看，而市面上的大多数刘海工具往往
   - **眼神跟随**：清醒时鼠标在附近活动（自动忽略堆叠在上方的外接屏），小猫会悄悄转向指针方向。
   - **随机微动作**：清醒安静时偶尔会**打哈欠**、**伸懒腰**、**缩回刘海探头**。
   - **自动睡觉**：安静 25 秒后自动闭眼打盹并降帧；远处移动鼠标不会吵醒，摸一下小猫才开心醒来。
-- **3 套内置像素萌宠皮肤**：内置 **`Mochi`**（奶油虎斑猫）、**`Kuro`**（金瞳小黑猫）、**`Shiba`**（小柴犬），均为 20×20 / 19 帧 `CALayer` 最近邻渲染。
-- **无感快捷菜单（平时 0 图标、0 干扰）**：按住 **`⌥ Option` + 点击小猫** 才会呼出极简暗色浮层，支持一键切换左/右侧、切换皮肤、开启/关闭开机自启（`SMAppService`）、退出，所有选择自动持久化。
+- **3 种画风 · 5 套内置萌宠皮肤**（均为 19 帧，支持 `rendering: "pixel" | "smooth"`）：
+  - **像素萌系（`.nearest`）**：`Mochi`（奶油虎斑猫）、`Kuro`（金瞳小黑猫）、`Shiba`（豆眉小柴犬）
+  - **现代矢量（`.trilinear` 128×128）**：`Neko`（极简苹果风银白小猫）
+  - **3D 黏土质感（`.trilinear` 128×128）**：`Pudding`（三点布光软萌黏土小团子）
+- **苹果原生菜单（平时 0 图标、0 干扰）**：在小猫上 **右键点击** 或 **`⌥ Option + 左键`** 呼出真原生 macOS `NSMenu`（SF Symbols 图标 + 原生二级皮肤子菜单 + 自动归还前景 App 焦点），支持一键切换左/右侧、实时换肤、打开自定义皮肤目录、开机自启（`SMAppService`）、退出，所有选择自动持久化。
 - **四指切桌面 & 全屏纹丝不动**：通过独立的 SkyLight overlay Space 将窗口脱离普通桌面层，四指左右滑动切换桌面与进出全屏都稳稳钉在物理刘海旁；**锁屏界面自动隐藏**。若系统符号不可用，会自动平滑回退到纯 AppKit 层级。
 - **多屏与合盖降级**：优先附着在带物理刘海的内置显示屏；合盖或纯外接无刘海显示器时，自动降级为顶部居中的悬浮纯黑小胶囊。
 - **零侵入透明点击**：`borderless` + `nonactivatingPanel`，不抢输入焦点；透明凹角区域通过 `hitTest` 透传，不影响点击菜单栏。
@@ -64,7 +67,7 @@ MacBook 的物理刘海并不好看，而市面上的大多数刘海工具往往
 
 ### 直接下载 Release（推荐）
 
-前往 [GitHub Releases](https://github.com/darkLordIceCream/tinyNotch/releases) 下载最新的 `TinyNotch-v0.1.1-macos-arm64.dmg`，将 `TinyNotch.app` 拖入 **Applications**。
+前往 [GitHub Releases](https://github.com/darkLordIceCream/tinyNotch/releases) 下载最新的 `TinyNotch-v0.1.2-macos-arm64.dmg`，将 `TinyNotch.app` 拖入 **Applications**。
 
 > 当前构建为本地 ad-hoc 签名（未经过 Apple 公证），首次打开前若系统提示“无法验证开发者”，可执行一次：
 >
