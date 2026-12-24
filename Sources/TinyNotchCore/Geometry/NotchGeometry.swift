@@ -115,6 +115,7 @@ public enum NotchGeometry {
     public static let defaultEarWidth: CGFloat = 38
     public static let defaultShoulderRadius: CGFloat = 10
     public static let defaultCornerRadius: CGFloat = 10
+    public static let defaultVerticalBleed: CGFloat = 1
     public static let floatingCapsuleWidth: CGFloat = 48
     public static let floatingCapsuleHeight: CGFloat = 34
     public static let floatingMenuBarClearance: CGFloat = 34
@@ -127,13 +128,15 @@ public enum NotchGeometry {
         preferredSide: NotchSide = .right,
         earWidth: CGFloat = defaultEarWidth,
         shoulderRadius: CGFloat = defaultShoulderRadius,
-        cornerRadius: CGFloat = defaultCornerRadius
+        cornerRadius: CGFloat = defaultCornerRadius,
+        verticalBleed: CGFloat = defaultVerticalBleed
     ) -> NotchPlacement? {
         guard !screens.isEmpty else { return nil }
 
         let safeEarWidth = max(1, earWidth)
         let safeShoulderRadius = max(0, shoulderRadius)
         let safeCornerRadius = max(0, cornerRadius)
+        let safeVerticalBleed = max(0, verticalBleed)
 
         if let builtInNotch = screens.first(where: { $0.isBuiltIn && $0.hasPlausibleNotch }) {
             return makeAttachedPlacement(
@@ -141,7 +144,8 @@ public enum NotchGeometry {
                 side: preferredSide,
                 earWidth: safeEarWidth,
                 shoulderRadius: safeShoulderRadius,
-                cornerRadius: safeCornerRadius
+                cornerRadius: safeCornerRadius,
+                verticalBleed: safeVerticalBleed
             )
         }
 
@@ -151,7 +155,8 @@ public enum NotchGeometry {
                 side: preferredSide,
                 earWidth: safeEarWidth,
                 shoulderRadius: safeShoulderRadius,
-                cornerRadius: safeCornerRadius
+                cornerRadius: safeCornerRadius,
+                verticalBleed: safeVerticalBleed
             )
         }
 
@@ -163,7 +168,8 @@ public enum NotchGeometry {
         side: NotchSide,
         earWidth: CGFloat,
         shoulderRadius: CGFloat,
-        cornerRadius: CGFloat
+        cornerRadius: CGFloat,
+        verticalBleed: CGFloat
     ) -> NotchPlacement {
         let gapWidth = screen.auxiliaryTopRight.minX - screen.auxiliaryTopLeft.maxX
         let notchHeight = max(
@@ -178,6 +184,8 @@ public enum NotchGeometry {
             width: gapWidth,
             height: notchHeight
         )
+        let panelHeight = notchHeight + verticalBleed
+        let panelMinY = screen.frame.maxY - panelHeight
 
         let earRect: CGRect
         let bodyMinX: CGFloat
@@ -187,18 +195,18 @@ public enum NotchGeometry {
         case .right:
             earRect = CGRect(
                 x: notchRect.maxX,
-                y: notchRect.minY,
+                y: panelMinY,
                 width: earWidth,
-                height: notchHeight
+                height: panelHeight
             )
             bodyMinX = notchRect.minX
             petLocalX = shoulderRadius + notchRect.width
         case .left:
             earRect = CGRect(
                 x: notchRect.minX - earWidth,
-                y: notchRect.minY,
+                y: panelMinY,
                 width: earWidth,
-                height: notchHeight
+                height: panelHeight
             )
             bodyMinX = earRect.minX
             petLocalX = shoulderRadius
@@ -207,15 +215,15 @@ public enum NotchGeometry {
         let bodyWidth = notchRect.width + earWidth
         let panelFrame = CGRect(
             x: bodyMinX - shoulderRadius,
-            y: notchRect.minY,
+            y: panelMinY,
             width: bodyWidth + shoulderRadius * 2,
-            height: notchHeight
+            height: panelHeight
         )
         let petLocalRect = CGRect(
             x: petLocalX,
             y: 0,
             width: earWidth,
-            height: notchHeight
+            height: panelHeight
         )
 
         return NotchPlacement(

@@ -106,6 +106,9 @@ final class NotchContentView: NSView {
         let h = bounds.height
         guard w > 0, h > 0 else { return }
 
+        // Raw device-space RGB(0,0,0) prevents ColorSync black-point lifting against the physical notch.
+        let deviceBlack = NSColor(deviceRed: 0, green: 0, blue: 0, alpha: 1)
+
         switch placement.mode {
         case let .attached(_, _, _, shoulderRadius):
             let path = Self.makeAttachedPath(
@@ -114,14 +117,14 @@ final class NotchContentView: NSView {
                 shoulderRadius: shoulderRadius,
                 cornerRadius: placement.cornerRadius
             )
-            NSColor.black.setFill()
+            deviceBlack.setFill()
             path.fill()
 
         case .floating:
             let insetRect = bounds.insetBy(dx: 0.5, dy: 0.5)
             let radius = min(insetRect.height / 2, insetRect.width / 2)
             let path = NSBezierPath(roundedRect: insetRect, xRadius: radius, yRadius: radius)
-            NSColor.black.setFill()
+            deviceBlack.setFill()
             path.fill()
             NSColor.white.withAlphaComponent(0.14).setStroke()
             path.lineWidth = 1.0

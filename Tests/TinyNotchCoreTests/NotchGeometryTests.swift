@@ -39,10 +39,10 @@ struct NotchGeometryTests {
         #expect(side == .right)
         #expect(shoulder == NotchGeometry.defaultShoulderRadius)
         #expect(notchRect == CGRect(x: 660, y: 950, width: 192, height: 32))
-        #expect(earRect == CGRect(x: 852, y: 950, width: 38, height: 32))
-        #expect(placement.panelFrame == CGRect(x: 650, y: 950, width: 250, height: 32))
-        #expect(placement.petLocalRect == CGRect(x: 202, y: 0, width: 38, height: 32))
-        #expect(placement.petScreenCenter == CGPoint(x: 871, y: 966))
+        #expect(earRect == CGRect(x: 852, y: 949, width: 38, height: 33))
+        #expect(placement.panelFrame == CGRect(x: 650, y: 949, width: 250, height: 33))
+        #expect(placement.petLocalRect == CGRect(x: 202, y: 0, width: 38, height: 33))
+        #expect(placement.petScreenCenter == CGPoint(x: 871, y: 965.5))
         #expect(placement.hitRect == earRect)
     }
 
@@ -57,10 +57,27 @@ struct NotchGeometryTests {
 
         #expect(side == .left)
         #expect(notchRect == CGRect(x: 660, y: 950, width: 192, height: 32))
-        #expect(earRect == CGRect(x: 622, y: 950, width: 38, height: 32))
-        #expect(placement.panelFrame == CGRect(x: 612, y: 950, width: 250, height: 32))
-        #expect(placement.petLocalRect == CGRect(x: 10, y: 0, width: 38, height: 32))
-        #expect(placement.petScreenCenter == CGPoint(x: 641, y: 966))
+        #expect(earRect == CGRect(x: 622, y: 949, width: 38, height: 33))
+        #expect(placement.panelFrame == CGRect(x: 612, y: 949, width: 250, height: 33))
+        #expect(placement.petLocalRect == CGRect(x: 10, y: 0, width: 38, height: 33))
+        #expect(placement.petScreenCenter == CGPoint(x: 641, y: 965.5))
+    }
+
+    @Test("Attached mode extends 1pt downward by default while staying flush with top bezel")
+    func attachedVerticalBleed() {
+        let withDefaultBleed = NotchGeometry.resolve(screens: [macBook14Notched], preferredSide: .right)
+        #expect(withDefaultBleed?.panelFrame.maxY == macBook14Notched.frame.maxY)
+        #expect(withDefaultBleed?.panelFrame.height == 33)
+        #expect(withDefaultBleed?.panelFrame.minY == 949)
+
+        let withZeroBleed = NotchGeometry.resolve(
+            screens: [macBook14Notched],
+            preferredSide: .right,
+            verticalBleed: 0
+        )
+        #expect(withZeroBleed?.panelFrame.maxY == macBook14Notched.frame.maxY)
+        #expect(withZeroBleed?.panelFrame.height == 32)
+        #expect(withZeroBleed?.panelFrame.minY == 950)
     }
 
     @Test("Multi-display prefers built-in notched screen over external monitor")

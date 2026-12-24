@@ -248,7 +248,16 @@ final class NotchWindowController {
                 self?.scheduleRelocate()
             }
         }
-        workspaceObservers = [willSleep, didWake, screensDidWake]
+        let activeSpaceDidChange = wsCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.panel?.orderFrontRegardless()
+            }
+        }
+        workspaceObservers = [willSleep, didWake, screensDidWake, activeSpaceDidChange]
     }
 
     private func installMouseMonitors() {
