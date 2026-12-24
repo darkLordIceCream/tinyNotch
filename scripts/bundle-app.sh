@@ -64,7 +64,7 @@ else
   swiftc -swift-version 6 -target arm64-apple-macosx14.0 -sdk "$SDK" \
     "${OPT_FLAGS[@]}" -parse-as-library \
     -I "$BUILD_DIR" -L "$BUILD_DIR" -lTinyNotchCore \
-    -framework Foundation -framework AppKit -framework SwiftUI -framework CoreGraphics -framework ImageIO \
+    -framework Foundation -framework AppKit -framework CoreGraphics -framework ImageIO -framework QuartzCore \
     -o "$BUILD_DIR/TinyNotchApp" \
     "${APP_SOURCES[@]}"
 
