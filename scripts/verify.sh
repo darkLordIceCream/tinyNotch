@@ -76,6 +76,8 @@ echo "==> Verifying app bundle structure"
 test -x "$BIN"
 test -f "$PLIST"
 test -d "$RESOURCE_BUNDLE"
+test -f "$APP_DIR/Contents/Resources/AppIcon.icns"
+grep -q "<key>CFBundleIconFile</key>" "$PLIST"
 grep -q "<key>LSUIElement</key>" "$PLIST"
 grep -A1 "<key>LSUIElement</key>" "$PLIST" | grep -q "<true/>"
 

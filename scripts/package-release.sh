@@ -12,16 +12,28 @@ echo "==> Running release verification for v$VERSION"
 
 APP_DIR="$ROOT_DIR/build/TinyNotch.app"
 PLIST="$APP_DIR/Contents/Info.plist"
+ICON_FILE="$ROOT_DIR/Sources/TinyNotchApp/Resources/AppIcon.icns"
 PLIST_VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")"
 if [[ "$PLIST_VERSION" != "$VERSION" ]]; then
   echo "ERROR: Info.plist version ($PLIST_VERSION) does not match requested version ($VERSION)" >&2
   exit 1
 fi
+test -f "$ICON_FILE"
 
 RELEASE_DIR="$ROOT_DIR/build/release"
 STAGING_DIR="$ROOT_DIR/build/dmg-staging"
-rm -rf "$RELEASE_DIR" "$STAGING_DIR"
-mkdir -p "$RELEASE_DIR" "$STAGING_DIR"
+MOUNT_DIR="$ROOT_DIR/build/dmg-mount"
+RW_DMG="$ROOT_DIR/build/TinyNotch-rw.dmg"
+rm -rf "$RELEASE_DIR" "$STAGING_DIR" "$MOUNT_DIR" "$RW_DMG"
+mkdir -p "$RELEASE_DIR" "$STAGING_DIR" "$MOUNT_DIR"
+
+cleanup() {
+  if mount | grep -q "on $MOUNT_DIR "; then
+    hdiutil detach "$MOUNT_DIR" -force -quiet || true
+  fi
+  rm -rf "$STAGING_DIR" "$MOUNT_DIR" "$RW_DMG"
+}
+trap cleanup EXIT
 
 ZIP_NAME="TinyNotch-v${VERSION}-macos-arm64.zip"
 DMG_NAME="TinyNotch-v${VERSION}-macos-arm64.dmg"
@@ -29,16 +41,27 @@ DMG_NAME="TinyNotch-v${VERSION}-macos-arm64.dmg"
 echo "==> Creating $ZIP_NAME"
 ditto -c -k --sequesterRsrc --keepParent "$APP_DIR" "$RELEASE_DIR/$ZIP_NAME"
 
-echo "==> Creating $DMG_NAME"
+echo "==> Creating $DMG_NAME (with custom Mochi volume icon)"
 cp -R "$APP_DIR" "$STAGING_DIR/TinyNotch.app"
 ln -s /Applications "$STAGING_DIR/Applications"
+cp "$ICON_FILE" "$STAGING_DIR/.VolumeIcon.icns"
+
 hdiutil create \
   -volname "TinyNotch" \
   -srcfolder "$STAGING_DIR" \
   -ov \
+  -format UDRW \
+  "$RW_DMG" >/dev/null
+
+hdiutil attach "$RW_DMG" -mountpoint "$MOUNT_DIR" -nobrowse -noverify -quiet
+SetFile -a C "$MOUNT_DIR"
+hdiutil detach "$MOUNT_DIR" -quiet
+
+hdiutil convert "$RW_DMG" \
   -format UDZO \
-  "$RELEASE_DIR/$DMG_NAME" >/dev/null
-rm -rf "$STAGING_DIR"
+  -imagekey zlib-level=9 \
+  -ov \
+  -o "$RELEASE_DIR/$DMG_NAME" >/dev/null
 
 echo "==> Writing SHA256SUMS.txt"
 (

@@ -78,6 +78,14 @@ else
   cp -R "Sources/TinyNotchApp/Resources/Skins" "$BUNDLE_DIR/"
 fi
 
+ICON_FILE="$ROOT_DIR/Sources/TinyNotchApp/Resources/AppIcon.icns"
+if [[ -f "$ICON_FILE" ]]; then
+  cp "$ICON_FILE" "$RESOURCES_DIR/AppIcon.icns"
+else
+  echo "ERROR: Missing app icon at $ICON_FILE" >&2
+  exit 1
+fi
+
 cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -87,6 +95,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
   <string>en</string>
   <key>CFBundleExecutable</key>
   <string>TinyNotchApp</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
   <string>com.tinynotch.app</string>
   <key>CFBundleInfoDictionaryVersion</key>
