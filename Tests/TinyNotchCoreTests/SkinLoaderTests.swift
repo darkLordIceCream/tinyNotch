@@ -27,6 +27,9 @@ struct SkinLoaderTests {
         #expect(manifest.frameWidth == 20)
         #expect(manifest.columns == 5)
         #expect(manifest.clip(for: .glancing(.left)) == manifest.animations["idle"])
+        #expect(manifest.clip(for: .yawn) == manifest.animations["idle"])
+        #expect(manifest.clip(for: .stretch) == manifest.animations["idle"])
+        #expect(manifest.clip(for: .peek) == manifest.animations["idle"])
         #expect(manifest.clip(for: .sleeping) == manifest.animations["sleep"])
     }
 

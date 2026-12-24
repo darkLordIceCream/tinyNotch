@@ -9,7 +9,9 @@ struct PetStateMachineTests {
         gazeHoldDuration: 1.2,
         sleepTimeout: 10.0,
         blinkInterval: 4.0,
-        blinkDuration: 0.2
+        blinkDuration: 0.2,
+        microActionInterval: 20.0,
+        microActionDuration: 1.5
     )
 
     @Test("Auto-sleeps after calm period without activity")
@@ -103,5 +105,68 @@ struct PetStateMachineTests {
         #expect(sm.state == .idle)
         sm.tick(now: 105.0)
         #expect(sm.state != .sleeping)
+    }
+
+    @Test("Autonomous micro-actions cycle yawn -> stretch -> peek and return to idle")
+    func microActionsCycle() {
+        let microConfig = PetBehaviorConfig(
+            petDuration: 1.5,
+            gazeRadius: 200,
+            gazeHoldDuration: 1.2,
+            sleepTimeout: 40.0,
+            blinkInterval: 15.0,
+            blinkDuration: 0.2,
+            microActionInterval: 3.0,
+            microActionDuration: 1.0
+        )
+        var sm = PetStateMachine(config: microConfig, now: 0)
+
+        sm.tick(now: 3.0)
+        #expect(sm.state == .yawn)
+        sm.tick(now: 4.1)
+        #expect(sm.state == .idle)
+
+        sm.tick(now: 7.2)
+        #expect(sm.state == .stretch)
+        sm.tick(now: 8.3)
+        #expect(sm.state == .idle)
+
+        sm.tick(now: 11.4)
+        #expect(sm.state == .peek)
+        sm.tick(now: 12.5)
+        #expect(sm.state == .idle)
+    }
+
+    @Test("Petting and glancing interrupt active micro-actions, and sleep timeout overrides them")
+    func microActionInterruptionsAndSleep() {
+        let microConfig = PetBehaviorConfig(
+            petDuration: 1.5,
+            gazeRadius: 200,
+            gazeHoldDuration: 1.2,
+            sleepTimeout: 6.0,
+            blinkInterval: 15.0,
+            blinkDuration: 0.2,
+            microActionInterval: 4.0,
+            microActionDuration: 2.5
+        )
+        var sm = PetStateMachine(config: microConfig, now: 0)
+        sm.tick(now: 4.0)
+        #expect(sm.state == .yawn)
+
+        // Sleep timeout triggers even while yawn is still active.
+        sm.tick(now: 6.1)
+        #expect(sm.state == .sleeping)
+
+        // Wake via petting resets micro-action timer; glancing interrupts stretch cleanly.
+        sm.mouseEnteredPet(now: 10.0)
+        #expect(sm.state == .petted)
+        sm.mouseExitedPet(now: 10.0)
+        sm.tick(now: 11.0)
+        #expect(sm.state == .idle)
+
+        sm.tick(now: 15.0)
+        #expect(sm.state == .stretch)
+        sm.mouseMovedNearby(dx: 80, dy: 0, now: 15.2)
+        #expect(sm.state == .glancing(.right))
     }
 }

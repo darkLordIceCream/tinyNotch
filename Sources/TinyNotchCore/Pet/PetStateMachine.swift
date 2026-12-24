@@ -5,11 +5,16 @@ public struct PetStateMachine: Sendable, Equatable {
     public private(set) var isHoveringPet: Bool = false
     public let config: PetBehaviorConfig
 
+    private static let microActionSequence: [PetAnimationState] = [.yawn, .stretch, .peek]
+
     private var lastActivityAt: TimeInterval
     private var pettedUntil: TimeInterval = 0
     private var gazeUntil: TimeInterval = 0
     private var nextBlinkAt: TimeInterval
     private var blinkUntil: TimeInterval = 0
+    private var nextMicroActionAt: TimeInterval
+    private var microActionUntil: TimeInterval = 0
+    private var microActionCursor: Int = 0
     private var lastNearbyGaze: GazeDirection?
     private var lastNearbyGazeAt: TimeInterval = -.infinity
 
@@ -17,6 +22,7 @@ public struct PetStateMachine: Sendable, Equatable {
         self.config = config
         self.lastActivityAt = now
         self.nextBlinkAt = now + config.blinkInterval
+        self.nextMicroActionAt = now + config.microActionInterval
     }
 
     /// Call when the cursor enters or glides across the cat ear hit area.
@@ -76,6 +82,8 @@ public struct PetStateMachine: Sendable, Equatable {
             state = .glancing(direction)
             gazeUntil = now + config.gazeHoldDuration
             blinkUntil = 0
+            microActionUntil = 0
+            nextMicroActionAt = now + config.microActionInterval
         }
     }
 
@@ -96,6 +104,7 @@ public struct PetStateMachine: Sendable, Equatable {
                 } else {
                     state = .idle
                     nextBlinkAt = now + config.blinkInterval
+                    nextMicroActionAt = now + config.microActionInterval
                 }
             }
 
@@ -104,25 +113,35 @@ public struct PetStateMachine: Sendable, Equatable {
                 state = .idle
                 lastNearbyGaze = nil
                 nextBlinkAt = now + config.blinkInterval
+                nextMicroActionAt = now + config.microActionInterval
             }
 
         case .blink:
             if now - lastActivityAt >= config.sleepTimeout {
-                state = .sleeping
-                blinkUntil = 0
-                gazeUntil = 0
-                lastNearbyGaze = nil
+                enterSleep()
             } else if now >= blinkUntil {
                 state = .idle
                 nextBlinkAt = now + config.blinkInterval
             }
 
+        case .yawn, .stretch, .peek:
+            if now - lastActivityAt >= config.sleepTimeout {
+                enterSleep()
+            } else if now >= microActionUntil {
+                state = .idle
+                microActionUntil = 0
+                nextBlinkAt = now + config.blinkInterval
+                nextMicroActionAt = now + config.microActionInterval
+            }
+
         case .idle:
             if now - lastActivityAt >= config.sleepTimeout {
-                state = .sleeping
+                enterSleep()
+            } else if now >= nextMicroActionAt {
+                state = Self.microActionSequence[microActionCursor % Self.microActionSequence.count]
+                microActionCursor = (microActionCursor + 1) % Self.microActionSequence.count
+                microActionUntil = now + config.microActionDuration
                 blinkUntil = 0
-                gazeUntil = 0
-                lastNearbyGaze = nil
             } else if now >= nextBlinkAt {
                 state = .blink
                 blinkUntil = now + config.blinkDuration
@@ -135,11 +154,7 @@ public struct PetStateMachine: Sendable, Equatable {
 
     public mutating func systemWillSleep(now: TimeInterval) {
         isHoveringPet = false
-        state = .sleeping
-        pettedUntil = 0
-        gazeUntil = 0
-        blinkUntil = 0
-        lastNearbyGaze = nil
+        enterSleep()
         lastActivityAt = now
     }
 
@@ -149,9 +164,20 @@ public struct PetStateMachine: Sendable, Equatable {
         pettedUntil = 0
         gazeUntil = 0
         blinkUntil = 0
+        microActionUntil = 0
         lastNearbyGaze = nil
         lastActivityAt = now
         nextBlinkAt = now + config.blinkInterval
+        nextMicroActionAt = now + config.microActionInterval
+    }
+
+    private mutating func enterSleep() {
+        state = .sleeping
+        pettedUntil = 0
+        gazeUntil = 0
+        blinkUntil = 0
+        microActionUntil = 0
+        lastNearbyGaze = nil
     }
 
     private mutating func triggerPet(now: TimeInterval) {
@@ -160,6 +186,8 @@ public struct PetStateMachine: Sendable, Equatable {
         lastActivityAt = now
         gazeUntil = 0
         blinkUntil = 0
+        microActionUntil = 0
+        nextMicroActionAt = now + config.microActionInterval
     }
 
     public static func gazeDirection(dx: Double, dy: Double, distance: Double? = nil) -> GazeDirection {

@@ -13,6 +13,9 @@ public enum PetAnimationState: Sendable, Equatable {
     case idle
     case blink
     case glancing(GazeDirection)
+    case yawn
+    case stretch
+    case peek
     case petted
     case sleeping
 
@@ -31,6 +34,12 @@ public enum PetAnimationState: Sendable, Equatable {
             case .down: return "glance_down"
             case .downRight: return "glance_down_right"
             }
+        case .yawn:
+            return "yawn"
+        case .stretch:
+            return "stretch"
+        case .peek:
+            return "peek"
         case .petted:
             return "petted"
         case .sleeping:
@@ -42,6 +51,15 @@ public enum PetAnimationState: Sendable, Equatable {
         if case .sleeping = self { return true }
         return false
     }
+
+    public var isMicroAction: Bool {
+        switch self {
+        case .yawn, .stretch, .peek:
+            return true
+        default:
+            return false
+        }
+    }
 }
 
 public struct PetBehaviorConfig: Sendable, Equatable {
@@ -51,6 +69,8 @@ public struct PetBehaviorConfig: Sendable, Equatable {
     public var sleepTimeout: TimeInterval
     public var blinkInterval: TimeInterval
     public var blinkDuration: TimeInterval
+    public var microActionInterval: TimeInterval
+    public var microActionDuration: TimeInterval
 
     public init(
         petDuration: TimeInterval = 1.6,
@@ -58,7 +78,9 @@ public struct PetBehaviorConfig: Sendable, Equatable {
         gazeHoldDuration: TimeInterval = 1.4,
         sleepTimeout: TimeInterval = 25.0,
         blinkInterval: TimeInterval = 4.2,
-        blinkDuration: TimeInterval = 0.16
+        blinkDuration: TimeInterval = 0.16,
+        microActionInterval: TimeInterval = 11.0,
+        microActionDuration: TimeInterval = 1.6
     ) {
         self.petDuration = petDuration
         self.gazeRadius = gazeRadius
@@ -66,5 +88,7 @@ public struct PetBehaviorConfig: Sendable, Equatable {
         self.sleepTimeout = sleepTimeout
         self.blinkInterval = blinkInterval
         self.blinkDuration = blinkDuration
+        self.microActionInterval = microActionInterval
+        self.microActionDuration = microActionDuration
     }
 }
